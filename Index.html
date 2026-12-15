@@ -1,0 +1,3296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#334E68">
+    <title>MMKI-KD Prepare Report &amp; Poka-Yoke</title>
+
+    <!-- PWA Manifest via Data URI -->
+    <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22MMKI-KD%20Prepare%20Report%20%26%20Poka-Yoke%22%2C%22short_name%22%3A%22MMKI-KD%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23CBD5E1%22%2C%22theme_color%22%3A%22%23334E68%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%200%2064%2064%27%253E%253Crect%2520width%3D%2764%27%2520height%3D%2764%27%2520rx%3D%2716%27%2520fill%3D%27%2523334E68%27%2F%3E%253Ctext%2520x%3D%2732%27%2520y%3D%2740%27%2520font-size%3D%2722%27%2520font-weight%3D%27900%27%2520fill%3D%27%2523ffffff%27%2520text-anchor%3D%27middle%27%253EKBI%253C%2Ftext%3E%253C%2Fsvg%3E%22%2C%22sizes%3D%22192x192%22%2C%22type%3D%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (XLSX / CSV) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Supabase JS v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        :root {
+            --bg-canvas: #CBD5E1;
+            --bg-surface: rgba(226, 232, 240, 0.88);
+            --bg-card: rgba(241, 245, 249, 0.92);
+            --bg-sidebar: #2C4359;
+            --accent-primary: #3B6978;
+            --text-primary: #102A43;
+            --text-secondary: #486581;
+            --border-soft: rgba(148, 163, 184, 0.45);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(145deg, #CBD5E1 0%, #B8C7D4 55%, #C7D4E0 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .tactile-panel {
+            background: var(--bg-surface);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            box-shadow:
+                0 12px 26px -8px rgba(16, 42, 67, 0.14),
+                inset 0 1px 0 rgba(255, 255, 255, 0.85);
+        }
+
+        .tactile-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            box-shadow:
+                0 8px 20px -6px rgba(16, 42, 67, 0.11),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .tactile-card:hover {
+            transform: translateY(-1px);
+            box-shadow:
+                0 12px 24px -8px rgba(16, 42, 67, 0.16),
+                inset 0 1px 0 rgba(255, 255, 255, 0.95);
+        }
+
+        .tactile-btn {
+            transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .tactile-btn:active {
+            transform: scale(0.97);
+        }
+
+        @keyframes laserAnim {
+            0% { top: 10%; opacity: 0.75; }
+            50% { top: 88%; opacity: 1; }
+            100% { top: 10%; opacity: 0.75; }
+        }
+
+        .laser-line {
+            animation: laserAnim 1.4s ease-in-out infinite;
+        }
+
+        .sticky-table-wrapper {
+            max-height: 62vh;
+            overflow: auto;
+            position: relative;
+        }
+
+        .sticky-table-wrapper thead th {
+            position: sticky;
+            top: 0;
+            z-index: 15;
+            background-color: #DCE5EE;
+            color: #102A43;
+            box-shadow: inset 0 -1px 0 rgba(100, 116, 139, 0.35);
+        }
+
+        @media (max-width: 767px) {
+            body {
+                padding-bottom: 5.5rem;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-cyan-800 selection:text-white">
+
+    <!-- Banner Mode Preview (Hanya tampil saat IS_PREVIEW = true) -->
+    <div id="previewModeBanner" class="hidden bg-amber-500/95 text-slate-950 px-4 py-2 text-xs font-bold flex flex-wrap items-center justify-between gap-2 shadow-sm sticky top-0 z-50">
+        <div class="flex items-center gap-2">
+            <i data-lucide="flask-conical" class="w-4 h-4"></i>
+            <span>Mode Preview Aktif — Data memori lokal (IS_PREVIEW = true)</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <button type="button" onclick="quickPreviewLogin('OPERATOR')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold tactile-btn">Quick Operator</button>
+            <button type="button" onclick="quickPreviewLogin('LEADER')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold tactile-btn">Quick Leader</button>
+            <button type="button" onclick="quickPreviewLogin('ADMIN')" class="px-2.5 py-1 rounded-lg bg-white text-slate-900 text-[11px] font-bold tactile-btn">Quick Admin</button>
+        </div>
+    </div>
+
+    <!-- Top Header -->
+    <header class="tactile-panel sticky top-0 z-30 border-b border-white/60">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <button type="button" onclick="navigateTo('report')" class="flex items-center gap-2.5 text-left group tactile-btn">
+                    <div class="w-10 h-10 rounded-2xl bg-[#2C4359] text-white flex items-center justify-center shadow-md flex-shrink-0">
+                        <svg viewBox="0 0 120 100" class="w-6 h-5" fill="#F87171" xmlns="http://www.w3.org/2000/svg" aria-label="Logo KBI">
+                            <polygon points="8,26 33,15 33,85 8,74 17,50" />
+                            <polygon points="38,13 57,5 57,95 38,87" />
+                            <polygon points="63,5 82,13 82,87 63,95" />
+                            <polygon points="87,15 112,26 103,50 112,74 87,85" />
+                        </svg>
+                    </div>
+                    <div class="truncate">
+                        <h1 class="text-sm sm:text-base font-black tracking-tight text-slate-900 truncate">MMKI-KD PREPARE REPORT</h1>
+                        <p class="text-[11px] text-slate-600 hidden sm:block truncate">Fujitrans &amp; TJU/Senopati • Leader Check • Storage Receh</p>
+                    </div>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="hidden lg:flex flex-col text-right mr-1">
+                    <span id="liveClockText" class="text-xs font-mono-code font-bold text-slate-800">Live: 00:00:00</span>
+                    <span id="dbStatusBadge" class="text-[10px] font-bold text-teal-800">Supabase Ready</span>
+                </div>
+
+                <button type="button" onclick="syncAllData(true)" title="Sinkronkan Data" class="px-3 py-2 rounded-xl bg-white/80 hover:bg-white text-slate-800 text-xs font-bold border border-white/80 shadow-xs flex items-center gap-1.5 tactile-btn">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-cyan-800"></i>
+                    <span class="hidden sm:inline">Sinkronkan</span>
+                </button>
+
+                <!-- Dropdown Akses Sistem -->
+                <div id="accessDropdownWrap" class="relative">
+                    <button type="button" onclick="toggleAccessMenu()" class="px-3.5 py-2 rounded-xl bg-[#2C4359] hover:bg-[#1E3142] text-white text-xs font-bold flex items-center gap-2 shadow-sm tactile-btn">
+                        <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+                        <span>Akses Sistem</span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <div id="accessDropdownMenu" class="hidden absolute right-0 mt-2 w-60 tactile-card rounded-2xl py-2 z-50 text-xs">
+                        <div class="px-3.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-300/60">Pilih Portal Masuk</div>
+                        <button type="button" onclick="openLoginModal('OPERATOR')" class="w-full text-left px-3.5 py-2.5 hover:bg-white/70 flex items-center gap-2.5 transition">
+                            <i data-lucide="scan-barcode" class="w-4 h-4 text-cyan-800"></i>
+                            <div>
+                                <span class="font-bold text-slate-900 block">Mode Operator</span>
+                                <span class="text-[10px] text-slate-500 block">Prepare &amp; Poka-Yoke Scan</span>
+                            </div>
+                        </button>
+                        <button type="button" onclick="openLoginModal('LEADER')" class="w-full text-left px-3.5 py-2.5 hover:bg-white/70 flex items-center gap-2.5 transition">
+                            <i data-lucide="check-check" class="w-4 h-4 text-amber-700"></i>
+                            <div>
+                                <span class="font-bold text-slate-900 block">Mode Leader</span>
+                                <span class="text-[10px] text-slate-500 block">Double Check Kanban Palet</span>
+                            </div>
+                        </button>
+                        <button type="button" onclick="openLoginModal('ADMIN')" class="w-full text-left px-3.5 py-2.5 hover:bg-white/70 flex items-center gap-2.5 transition">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-slate-800"></i>
+                            <div>
+                                <span class="font-bold text-slate-900 block">Login Admin</span>
+                                <span class="text-[10px] text-slate-500 block">Master, Order, Receh &amp; Roster</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pill User Aktif -->
+                <div id="activeUserPill" class="hidden items-center gap-2 bg-white/80 border border-white/80 rounded-xl px-2.5 py-1.5 shadow-xs">
+                    <button type="button" onclick="navigateTo(STATE.currentUser?.role?.toLowerCase() || 'report')" class="text-right hidden sm:block">
+                        <span id="activeUserName" class="text-xs font-extrabold text-slate-900 block leading-tight">-</span>
+                        <span id="activeUserMeta" class="text-[10px] font-mono-code font-bold text-cyan-800 block leading-tight">-</span>
+                    </button>
+                    <button type="button" onclick="logoutCurrentUser()" title="Keluar" class="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 tactile-btn">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Notifikasi -->
+    <div id="toastBox" class="hidden fixed bottom-20 md:bottom-6 right-5 z-50 max-w-sm tactile-card rounded-2xl p-3.5 border-l-4 border-l-cyan-800 flex items-start gap-2.5">
+        <i id="toastIcon" data-lucide="info" class="w-4 h-4 text-cyan-800 mt-0.5 flex-shrink-0"></i>
+        <div class="flex-1 min-w-0">
+            <h4 id="toastTitle" class="text-xs font-extrabold text-slate-900">Info</h4>
+            <p id="toastDesc" class="text-[11px] text-slate-600 mt-0.5 leading-snug"></p>
+        </div>
+        <button type="button" onclick="hideToast()" class="text-slate-400 hover:text-slate-700">
+            <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 1. VIEW: REPORT DASHBOARD                                             -->
+    <!-- ===================================================================== -->
+    <main id="viewReport" class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+        <!-- Filter Bar -->
+        <section class="tactile-panel rounded-3xl p-4 flex flex-wrap items-end justify-between gap-3">
+            <div class="flex flex-wrap items-end gap-3">
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Start Date</label>
+                    <input type="date" id="repStartDate" onchange="renderReportDashboard()" class="tactile-card rounded-xl px-3 py-1.5 text-xs font-mono-code font-semibold text-slate-900 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">End Date</label>
+                    <input type="date" id="repEndDate" onchange="renderReportDashboard()" class="tactile-card rounded-xl px-3 py-1.5 text-xs font-mono-code font-semibold text-slate-900 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Tujuan Forwarder</label>
+                    <select id="repForwarder" onchange="renderReportDashboard()" class="tactile-card rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none">
+                        <option value="ALL">Semua Tujuan</option>
+                        <option value="FUJITRANS">FUJITRANS</option>
+                        <option value="TJU / SENOPATI">TJU / SENOPATI</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Status PO</label>
+                    <select id="repStatus" onchange="renderReportDashboard()" class="tactile-card rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none">
+                        <option value="ALL">Semua Status</option>
+                        <option value="OPEN">OPEN</option>
+                        <option value="IN_PROGRESS">IN_PROGRESS</option>
+                        <option value="WAIT_LEADER_CHECK">WAIT_LEADER_CHECK</option>
+                        <option value="CLOSED">CLOSED</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex items-center rounded-xl bg-white/75 p-0.5 border border-white/80">
+                    <button type="button" onclick="shiftReportDate(-1)" class="px-2.5 py-1.5 rounded-lg hover:bg-white text-xs font-bold text-slate-700 tactile-btn">-1 Hr</button>
+                    <button type="button" onclick="setReportToday()" class="px-3 py-1.5 rounded-lg bg-[#2C4359] text-white text-xs font-bold tactile-btn">Hari Ini</button>
+                    <button type="button" onclick="setReportTomorrow()" class="px-3 py-1.5 rounded-lg hover:bg-white text-xs font-bold text-slate-700 tactile-btn">Besok (H+1)</button>
+                    <button type="button" onclick="shiftReportDate(1)" class="px-2.5 py-1.5 rounded-lg hover:bg-white text-xs font-bold text-slate-700 tactile-btn">+1 Hr</button>
+                </div>
+                <button type="button" onclick="exportReportExcel()" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm tactile-btn">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                    <span>Export .XLSX</span>
+                </button>
+                <button type="button" onclick="resetReportFilters()" class="px-3 py-2 rounded-xl bg-white/80 hover:bg-white text-slate-700 text-xs font-bold border border-white/80 tactile-btn">Semua Tanggal</button>
+            </div>
+        </section>
+
+        <!-- 4 KPI Bento Cards -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+            <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-sky-200/95 via-sky-100/90 to-cyan-100/90 border-sky-300/80 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-900 block">Total PO</span>
+                    <div id="kpiTotalPo" class="text-2xl sm:text-3xl font-black font-mono-code text-sky-950 mt-1">0</div>
+                    <span class="text-[11px] font-medium text-sky-800 block mt-0.5">Delivery Order</span>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-sky-700 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-emerald-200/95 via-emerald-100/90 to-teal-100/90 border-emerald-300/80 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-900 block">Item Part Order</span>
+                    <div id="kpiTotalItems" class="text-2xl sm:text-3xl font-black font-mono-code text-emerald-950 mt-1">0</div>
+                    <span class="text-[11px] font-medium text-emerald-800 block mt-0.5">Total Baris Part</span>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="boxes" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-amber-200/95 via-amber-100/90 to-orange-100/90 border-amber-300/80 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900 block">Total Qty Order</span>
+                    <div id="kpiTotalQty" class="text-2xl sm:text-3xl font-black font-mono-code text-amber-950 mt-1">0</div>
+                    <span class="text-[11px] font-medium text-amber-800 block mt-0.5">Unit Fisik (Pcs)</span>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-amber-600 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="package" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="relative overflow-hidden tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-indigo-200/95 via-violet-100/90 to-purple-100/90 border-indigo-300/80 flex items-center justify-between">
+                <div id="kpiAchFillBg" class="absolute inset-y-0 left-0 bg-indigo-500/20 transition-all duration-500 pointer-events-none" style="width: 0%"></div>
+                <div class="relative z-10 flex-1 pr-2">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900 block">Achievement Qty</span>
+                    <div id="kpiAchPct" class="text-2xl sm:text-3xl font-black font-mono-code text-indigo-950 mt-1">0%</div>
+                    <span id="kpiAchSub" class="text-[11px] font-mono-code font-semibold text-indigo-800 block mt-0.5">0 / 0 Pcs</span>
+                    <span id="kpiAchStatusNote" class="text-[10px] font-sans font-bold text-amber-800 block mt-0.5"></span>
+                    <div class="w-full bg-white/80 rounded-full h-1.5 mt-2 overflow-hidden">
+                        <div id="kpiAchProgressBar" class="bg-indigo-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="relative z-10 w-11 h-11 rounded-2xl bg-indigo-700 text-white flex items-center justify-center shadow-sm flex-shrink-0">
+                    <i data-lucide="trending-up" class="w-5 h-5"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Terpisah: FUJITRANS vs TJU / SENOPATI -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div onclick="toggleQuickForwarder('FUJITRANS')" class="relative overflow-hidden cursor-pointer tactile-card rounded-3xl p-5 space-y-3.5 bg-gradient-to-br from-sky-100/95 via-slate-100/95 to-cyan-100/90 border-l-4 border-l-sky-700">
+                <div id="ftWaterFill" class="absolute inset-y-0 left-0 bg-sky-500/15 transition-all duration-500 pointer-events-none" style="width: 0%"></div>
+                <div class="relative z-10 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-sky-800 text-white font-black text-xs flex items-center justify-center shadow-sm">FT</div>
+                        <div>
+                            <h2 class="text-sm sm:text-base font-black text-sky-950">FUJITRANS</h2>
+                            <p class="text-[10px] font-mono-code font-semibold text-sky-800">7R01, 7R02, 7R05, 7R07, 7R81–7R85</p>
+                        </div>
+                    </div>
+                    <span id="ftPctBadge" class="px-3 py-1 rounded-full bg-sky-800 text-white font-mono-code font-extrabold text-xs shadow-xs">0%</span>
+                </div>
+                <div class="relative z-10 grid grid-cols-3 gap-2 text-center font-mono-code">
+                    <div class="bg-sky-200/75 border border-sky-300/70 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-sky-900 block">Total PO</span>
+                        <strong id="ftPoCount" class="text-base font-black text-sky-950">0</strong>
+                    </div>
+                    <div class="bg-cyan-200/75 border border-cyan-300/70 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-cyan-900 block">Qty Order</span>
+                        <strong id="ftQtyOrder" class="text-base font-black text-cyan-950">0</strong>
+                    </div>
+                    <div class="bg-emerald-200/80 border border-emerald-300/70 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-emerald-900 block">PO Closed</span>
+                        <strong id="ftPoClosed" class="text-base font-black text-emerald-950">0 / 0</strong>
+                        <span id="ftClosedNote" class="text-[9px] font-sans font-extrabold text-amber-800 block mt-0.5 leading-tight"></span>
+                    </div>
+                </div>
+                <div class="relative z-10 space-y-1">
+                    <div class="flex justify-between text-[10px] font-bold text-sky-900">
+                        <span>Progres Prepare Qty</span>
+                        <span id="ftProgressLabel" class="font-mono-code">0 / 0 Pcs</span>
+                    </div>
+                    <div class="w-full bg-white/90 rounded-full h-3 overflow-hidden shadow-inner">
+                        <div id="ftProgressBar" class="bg-gradient-to-r from-sky-700 to-cyan-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div onclick="toggleQuickForwarder('TJU / SENOPATI')" class="relative overflow-hidden cursor-pointer tactile-card rounded-3xl p-5 space-y-3.5 bg-gradient-to-br from-teal-100/95 via-emerald-50/95 to-green-100/90 border-l-4 border-l-teal-700">
+                <div id="tjuWaterFill" class="absolute inset-y-0 left-0 bg-teal-500/15 transition-all duration-500 pointer-events-none" style="width: 0%"></div>
+                <div class="relative z-10 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-teal-800 text-white font-black text-xs flex items-center justify-center shadow-sm">TJU</div>
+                        <div>
+                            <h2 class="text-sm sm:text-base font-black text-teal-950">TJU / SENOPATI</h2>
+                            <p class="text-[10px] font-mono-code font-semibold text-teal-800">7R03, 7R06, 7R87, 7R10, 7R11</p>
+                        </div>
+                    </div>
+                    <span id="tjuPctBadge" class="px-3 py-1 rounded-full bg-teal-800 text-white font-mono-code font-extrabold text-xs shadow-xs">0%</span>
+                </div>
+                <div class="relative z-10 grid grid-cols-3 gap-2 text-center font-mono-code">
+                    <div class="bg-teal-200/75 border border-teal-300/70 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-teal-900 block">Total PO</span>
+                        <strong id="tjuPoCount" class="text-base font-black text-teal-950">0</strong>
+                    </div>
+                    <div class="bg-emerald-200/75 border border-emerald-300/70 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-emerald-900 block">Qty Order</span>
+                        <strong id="tjuQtyOrder" class="text-base font-black text-emerald-950">0</strong>
+                    </div>
+                    <div class="bg-lime-200/80 border border-lime-300/70 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-lime-900 block">PO Closed</span>
+                        <strong id="tjuPoClosed" class="text-base font-black text-lime-950">0 / 0</strong>
+                        <span id="tjuClosedNote" class="text-[9px] font-sans font-extrabold text-amber-800 block mt-0.5 leading-tight"></span>
+                    </div>
+                </div>
+                <div class="relative z-10 space-y-1">
+                    <div class="flex justify-between text-[10px] font-bold text-teal-900">
+                        <span>Progres Prepare Qty</span>
+                        <span id="tjuProgressLabel" class="font-mono-code">0 / 0 Pcs</span>
+                    </div>
+                    <div class="w-full bg-white/90 rounded-full h-3 overflow-hidden shadow-inner">
+                        <div id="tjuProgressBar" class="bg-gradient-to-r from-teal-700 to-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pipeline Status PO -->
+        <section class="tactile-panel rounded-3xl p-5 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-black text-slate-900">Alur Status PO Delivery</h3>
+                    <p class="text-xs text-slate-600">OPEN &rarr; IN_PROGRESS &rarr; WAIT_LEADER_CHECK &rarr; CLOSED</p>
+                </div>
+                <span id="poClosedSummaryPill" class="px-3.5 py-1 rounded-full bg-emerald-700 text-white text-xs font-mono-code font-bold shadow-xs">0 / 0 PO Closed</span>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div class="tactile-card rounded-2xl p-3.5 bg-gradient-to-br from-rose-200/90 to-rose-100/85 border-l-4 border-l-rose-600">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-extrabold text-rose-900 uppercase block">1. OPEN</span>
+                        <span id="pctPoOpen" class="text-[10px] font-mono-code font-bold text-rose-800">0%</span>
+                    </div>
+                    <strong id="cntPoOpen" class="text-2xl font-black font-mono-code text-rose-950 mt-0.5 block">0</strong>
+                    <span class="text-[10px] text-rose-800">Belum discan</span>
+                </div>
+                <div class="tactile-card rounded-2xl p-3.5 bg-gradient-to-br from-sky-200/90 to-cyan-100/85 border-l-4 border-l-sky-600">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-extrabold text-sky-900 uppercase block">2. IN PROGRESS</span>
+                        <span id="pctPoProg" class="text-[10px] font-mono-code font-bold text-sky-800">0%</span>
+                    </div>
+                    <strong id="cntPoProg" class="text-2xl font-black font-mono-code text-sky-950 mt-0.5 block">0</strong>
+                    <span class="text-[10px] text-sky-800">Sedang disiapkan</span>
+                </div>
+                <div class="tactile-card rounded-2xl p-3.5 bg-gradient-to-br from-amber-200/90 to-yellow-100/85 border-l-4 border-l-amber-500">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-extrabold text-amber-900 uppercase block">3. WAIT LEADER</span>
+                        <span id="pctPoWait" class="text-[10px] font-mono-code font-bold text-amber-800">0%</span>
+                    </div>
+                    <strong id="cntPoWait" class="text-2xl font-black font-mono-code text-amber-950 mt-0.5 block">0</strong>
+                    <span class="text-[10px] text-amber-800">Antre cek leader</span>
+                </div>
+                <div class="tactile-card rounded-2xl p-3.5 bg-gradient-to-br from-emerald-200/90 to-teal-100/85 border-l-4 border-l-emerald-600">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-extrabold text-emerald-900 uppercase block">4. CLOSED</span>
+                        <span id="pctPoClosed" class="text-[10px] font-mono-code font-bold text-emerald-800">0%</span>
+                    </div>
+                    <strong id="cntPoClosed" class="text-2xl font-black font-mono-code text-emerald-950 mt-0.5 block">0</strong>
+                    <span class="text-[10px] text-emerald-800">Selesai &amp; approved</span>
+                </div>
+            </div>
+            <div class="w-full bg-white/90 rounded-full h-3.5 overflow-hidden flex shadow-inner">
+                <div id="segClosed" class="bg-emerald-600 h-full transition-all duration-500" style="width:0%"></div>
+                <div id="segWait" class="bg-amber-500 h-full transition-all duration-500" style="width:0%"></div>
+                <div id="segProg" class="bg-sky-600 h-full transition-all duration-500" style="width:0%"></div>
+                <div id="segOpen" class="bg-rose-500 h-full transition-all duration-500" style="width:100%"></div>
+            </div>
+        </section>
+
+        <!-- Charts Bento Grid -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-8 tactile-card rounded-3xl p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">Performa Scan Kanban Operator</h3>
+                        <p class="text-xs text-slate-600">Kontribusi hasil scan kanban per operator</p>
+                    </div>
+                    <span id="opChartBadge" class="px-3 py-1 rounded-full bg-white/80 text-[11px] font-mono-code font-bold text-slate-800">0 / 0 Kbn</span>
+                </div>
+                <div class="h-60 relative">
+                    <canvas id="opBarChart"></canvas>
+                </div>
+            </div>
+
+            <div class="lg:col-span-4 tactile-card rounded-3xl p-5 space-y-3">
+                <div>
+                    <h3 class="text-sm font-black text-slate-900">Rasio Qty Prepared</h3>
+                    <p class="text-xs text-slate-600">Prepared vs Outstanding</p>
+                </div>
+                <div class="h-48 relative flex items-center justify-center">
+                    <canvas id="qtyDoughnutChart"></canvas>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-center text-[11px] font-mono-code font-bold pt-2 border-t border-slate-300/60">
+                    <div id="lblPreparedSum">0 Prepared</div>
+                    <div id="lblOutstandingSum">0 Sisa</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tabel Item Order -->
+        <section class="tactile-panel rounded-3xl p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-black text-slate-900">Detail Item Order &amp; Leader Check</h3>
+                    <p class="text-xs text-slate-600">Status item, forwarder, progres kanban, dan approval leader</p>
+                </div>
+            </div>
+            <div class="sticky-table-wrapper rounded-2xl border border-white/70">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="uppercase text-[10px] tracking-wider">
+                            <th class="p-3">Tgl Delivery</th>
+                            <th class="p-3">Tujuan / Area</th>
+                            <th class="p-3">No. PO</th>
+                            <th class="p-3">Part Details</th>
+                            <th class="p-3 text-center">SNP</th>
+                            <th class="p-3 text-center">Qty Order</th>
+                            <th class="p-3 text-center">Kanban</th>
+                            <th class="p-3 text-center">Status</th>
+                            <th class="p-3 text-center">Leader</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportOrderTableBody" class="divide-y divide-slate-300/50 font-mono-code text-[11px]"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- 2. VIEW: OPERATOR POKA-YOKE SCANNER                                    -->
+    <!-- ===================================================================== -->
+    <section id="viewOperator" class="hidden max-w-xl mx-auto px-4 py-5 space-y-4">
+        <div class="tactile-panel rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <span id="opStepBadge" class="px-3 py-1 rounded-full bg-[#2C4359] text-white text-[10px] font-black uppercase tracking-wider">STEP 1: SCAN PO</span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="toggleVoice()" class="p-2 rounded-xl bg-white/80 text-slate-800 tactile-btn" title="Suara TTS">
+                        <i id="voiceIconBtn" data-lucide="volume-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="resetOperatorStation()" class="px-3 py-1.5 rounded-xl bg-white/80 text-slate-800 text-xs font-bold tactile-btn">Reset</button>
+                </div>
+            </div>
+
+            <h2 id="opGateTitle" class="text-base font-black text-slate-900">Scan Barcode Nomor PO</h2>
+            <p id="opGateDesc" class="text-xs text-slate-600">Masukkan atau scan nomor PO untuk membuka daftar part dan kuota kanban.</p>
+
+            <div class="relative bg-[#1E2F3F] rounded-2xl h-20 flex flex-col items-center justify-center overflow-hidden text-white">
+                <div class="laser-line absolute left-0 right-0 h-0.5 bg-rose-400 shadow-[0_0_10px_#fb7185]"></div>
+                <span id="opScanHint" class="text-xs font-mono-code font-bold tracking-wider uppercase">READY • SCAN PO</span>
+            </div>
+
+            <form onsubmit="handleOperatorScanSubmit(event)" class="flex gap-2">
+                <input type="text" id="opBarcodeInput" autocomplete="off" placeholder="Scan / Ketik Barcode..." class="flex-1 tactile-card rounded-2xl px-4 py-3 text-sm font-mono-code font-bold text-slate-900 uppercase focus:outline-none">
+                <button type="submit" class="px-5 py-3 rounded-2xl bg-[#2C4359] hover:bg-[#1E3142] text-white text-xs font-extrabold tactile-btn">SCAN</button>
+            </form>
+
+            <!-- Panduan Rak Storage Receh -->
+            <div id="opRecehGuide" class="hidden tactile-card rounded-2xl p-3.5 border-l-4 border-l-amber-600 text-xs space-y-1">
+                <div class="flex justify-between font-bold text-slate-900">
+                    <span>PANDUAN STORAGE RECEH</span>
+                    <span id="opRecehNeedQty" class="font-mono-code text-amber-800">0 Pcs</span>
+                </div>
+                <div class="flex justify-between text-[11px] text-slate-600 font-mono-code">
+                    <span>Rak: <strong id="opRecehRak">-</strong></span>
+                    <span>Stok: <strong id="opRecehStock">-</strong></span>
+                </div>
+            </div>
+
+            <div id="opFeedbackBox" class="tactile-card rounded-2xl p-3 text-xs text-slate-700 font-medium">
+                Menunggu input barcode PO.
+            </div>
+        </div>
+
+        <div id="opActivePoCard" class="hidden tactile-card rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-300/60 pb-2.5">
+                <div>
+                    <span class="text-[10px] font-bold text-slate-500 uppercase block">PO Aktif</span>
+                    <div class="flex items-center gap-2">
+                        <strong id="opPoNoLabel" class="text-base font-black font-mono-code text-slate-900">-</strong>
+                        <span id="opPoFwdBadge"></span>
+                    </div>
+                </div>
+                <span id="opPoProgressBadge" class="px-3 py-1 rounded-full bg-white/80 text-xs font-mono-code font-bold text-slate-900">0 / 0</span>
+            </div>
+            <div id="opPoItemsList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 3. VIEW: LEADER DOUBLE CHECK                                          -->
+    <!-- ===================================================================== -->
+    <section id="viewLeader" class="hidden max-w-xl mx-auto px-4 py-5 space-y-4">
+        <div class="tactile-panel rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-amber-700 text-white text-[10px] font-black uppercase tracking-wider">LEADER DOUBLE CHECK</span>
+                <button type="button" onclick="resetLeaderStation()" class="px-3 py-1.5 rounded-xl bg-white/80 text-slate-800 text-xs font-bold tactile-btn">Reset PO</button>
+            </div>
+
+            <h2 id="ldrGateTitle" class="text-base font-black text-slate-900">Scan KANBAN CUSTOMER (23 Digit) atau Pilih PO</h2>
+            <p class="text-xs text-slate-600">Verifikasi tiap kartu Kanban Customer; part receh akan mengaktifkan freeze cek fisik otomatis.</p>
+
+            <div class="relative bg-[#1E2F3F] rounded-2xl h-20 flex flex-col items-center justify-center overflow-hidden text-white">
+                <div class="laser-line absolute left-0 right-0 h-0.5 bg-amber-400 shadow-[0_0_10px_#fbbf24]"></div>
+                <span id="ldrScanHint" class="text-xs font-mono-code font-bold tracking-wider uppercase">SCAN KANBAN CUSTOMER</span>
+            </div>
+
+            <form onsubmit="handleLeaderScanSubmit(event)" class="flex gap-2">
+                <input type="text" id="ldrBarcodeInput" autocomplete="off" placeholder="23-Digit Kanban Customer..." class="flex-1 tactile-card rounded-2xl px-4 py-3 text-sm font-mono-code font-bold text-slate-900 uppercase focus:outline-none">
+                <button type="submit" id="ldrSubmitBtn" class="px-5 py-3 rounded-2xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-extrabold tactile-btn">CEK</button>
+            </form>
+
+            <div id="ldrRecehAlert" class="hidden rounded-2xl p-3.5 bg-amber-600 text-white text-xs space-y-1 shadow-md">
+                <div class="flex items-center justify-between font-black">
+                    <span>CEK PART DULU (RECEH)</span>
+                    <span id="ldrFreezeCounter" class="font-mono-code bg-white text-amber-800 px-2 py-0.5 rounded-lg">10s</span>
+                </div>
+                <p id="ldrRecehAlertMsg" class="text-[11px] text-amber-50"></p>
+            </div>
+
+            <div id="ldrFeedbackBox" class="tactile-card rounded-2xl p-3 text-xs text-slate-700 font-medium">
+                Pilih PO pada antrean atau pindai label Kanban Customer.
+            </div>
+        </div>
+
+        <div id="ldrActivePoCard" class="hidden tactile-card rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-300/60 pb-2">
+                <strong id="ldrActivePoLabel" class="text-sm font-black font-mono-code text-slate-900">-</strong>
+                <span id="ldrActiveProgress" class="text-xs font-mono-code font-bold text-amber-800">0 / 0 Kbn</span>
+            </div>
+            <div id="ldrItemsProgressList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+        </div>
+
+        <div class="tactile-card rounded-3xl p-4 space-y-2.5">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-700">Antrean PO (WAIT_LEADER_CHECK)</h3>
+            <div id="ldrQueueList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 4. VIEW: ADMIN WORKSPACE (DESKTOP SIDEBAR + MOBILE BOTTOM NAV)        -->
+    <!-- ===================================================================== -->
+    <section id="viewAdmin" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 py-5">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <!-- Sticky Left Sidebar on Desktop -->
+            <aside class="hidden md:block md:col-span-3 lg:col-span-2 bg-[#2C4359] text-white rounded-3xl p-3.5 sticky top-20 shadow-lg space-y-1">
+                <div class="px-3 py-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-300">Menu Admin</div>
+                <button type="button" data-admin-tab="dashboard" onclick="switchAdminTab('dashboard')" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 bg-white/15 text-white tactile-btn">
+                    <i data-lucide="layout-grid" class="w-4 h-4"></i><span>Dashboard</span>
+                </button>
+                <button type="button" data-admin-tab="master" onclick="switchAdminTab('master')" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 text-slate-200 hover:bg-white/10 tactile-btn">
+                    <i data-lucide="database" class="w-4 h-4"></i><span>Master Part</span>
+                </button>
+                <button type="button" data-admin-tab="order" onclick="switchAdminTab('order')" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 text-slate-200 hover:bg-white/10 tactile-btn">
+                    <i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Order Delivery</span>
+                </button>
+                <button type="button" data-admin-tab="receh" onclick="switchAdminTab('receh')" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 text-slate-200 hover:bg-white/10 tactile-btn">
+                    <i data-lucide="package-search" class="w-4 h-4"></i><span>Storage Receh</span>
+                </button>
+                <button type="button" data-admin-tab="roster" onclick="switchAdminTab('roster')" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 text-slate-200 hover:bg-white/10 tactile-btn">
+                    <i data-lucide="calendar-clock" class="w-4 h-4"></i><span>Roster Shift</span>
+                </button>
+                <button type="button" data-admin-tab="users" onclick="switchAdminTab('users')" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 text-slate-200 hover:bg-white/10 tactile-btn">
+                    <i data-lucide="users" class="w-4 h-4"></i><span>Manage User</span>
+                </button>
+                <button type="button" data-admin-tab="history" onclick="switchAdminTab('history')" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 text-slate-200 hover:bg-white/10 tactile-btn">
+                    <i data-lucide="history" class="w-4 h-4"></i><span>History Scan</span>
+                </button>
+                <button type="button" data-admin-tab="settings" onclick="switchAdminTab('settings')" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 text-slate-200 hover:bg-white/10 tactile-btn">
+                    <i data-lucide="sliders" class="w-4 h-4"></i><span>Setting Sistem</span>
+                </button>
+            </aside>
+
+            <!-- Mobile Sub-Tab Strip for Admin -->
+            <div class="md:hidden flex gap-1.5 overflow-x-auto pb-1">
+                <button type="button" data-admin-tab="dashboard" onclick="switchAdminTab('dashboard')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-[#2C4359] text-white">Dashboard</button>
+                <button type="button" data-admin-tab="master" onclick="switchAdminTab('master')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Master</button>
+                <button type="button" data-admin-tab="order" onclick="switchAdminTab('order')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Order</button>
+                <button type="button" data-admin-tab="receh" onclick="switchAdminTab('receh')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Receh</button>
+                <button type="button" data-admin-tab="roster" onclick="switchAdminTab('roster')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Roster</button>
+                <button type="button" data-admin-tab="users" onclick="switchAdminTab('users')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Users</button>
+                <button type="button" data-admin-tab="history" onclick="switchAdminTab('history')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">History</button>
+                <button type="button" data-admin-tab="settings" onclick="switchAdminTab('settings')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Setting</button>
+            </div>
+
+            <!-- Admin Main Content -->
+            <div class="md:col-span-9 lg:col-span-10 space-y-4">
+                <!-- Admin Dashboard -->
+                <div id="adminTabDashboard" class="admin-tab-panel space-y-4">
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        <div class="tactile-card rounded-3xl p-4">
+                            <span class="text-[10px] font-bold text-slate-500 uppercase">Total PO</span>
+                            <div id="admStatPo" class="text-2xl font-black font-mono-code text-slate-900 mt-1">0</div>
+                        </div>
+                        <div class="tactile-card rounded-3xl p-4">
+                            <span class="text-[10px] font-bold text-slate-500 uppercase">PO Closed</span>
+                            <div id="admStatClosed" class="text-2xl font-black font-mono-code text-teal-800 mt-1">0</div>
+                        </div>
+                        <div class="tactile-card rounded-3xl p-4">
+                            <span class="text-[10px] font-bold text-slate-500 uppercase">Wait Leader</span>
+                            <div id="admStatWait" class="text-2xl font-black font-mono-code text-amber-700 mt-1">0</div>
+                        </div>
+                        <div class="tactile-card rounded-3xl p-4">
+                            <span class="text-[10px] font-bold text-slate-500 uppercase">Master Part</span>
+                            <div id="admStatMaster" class="text-2xl font-black font-mono-code text-cyan-900 mt-1">0</div>
+                        </div>
+                    </div>
+
+                    <div class="tactile-panel rounded-3xl p-5 space-y-3">
+                        <h3 class="text-sm font-black text-slate-900">Live Feed Scan Terkini</h3>
+                        <div class="sticky-table-wrapper rounded-2xl border border-white/70">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="uppercase text-[10px]">
+                                        <th class="p-3">Waktu</th>
+                                        <th class="p-3">Operator</th>
+                                        <th class="p-3">PO</th>
+                                        <th class="p-3">Part No</th>
+                                        <th class="p-3">QR Label</th>
+                                        <th class="p-3 text-center">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admLiveFeedBody" class="divide-y divide-slate-300/50 font-mono-code text-[11px]"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Master Part -->
+                <div id="adminTabMaster" class="admin-tab-panel hidden tactile-panel rounded-3xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-black text-slate-900">Database Master Part</h3>
+                            <p class="text-xs text-slate-600">ID Inventory, Part No, Part Name, dan SNP</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="downloadMasterTemplate()" class="px-3 py-2 rounded-xl bg-white/80 text-slate-800 text-xs font-bold tactile-btn">Template .XLSX</button>
+                            <button type="button" onclick="document.getElementById('inputImportMaster').click()" class="px-3 py-2 rounded-xl bg-white/80 text-slate-800 text-xs font-bold tactile-btn">Import .XLSX/.CSV</button>
+                            <button type="button" onclick="openMasterFormModal()" class="px-3.5 py-2 rounded-xl bg-[#2C4359] text-white text-xs font-bold tactile-btn">+ Tambah Part</button>
+                        </div>
+                    </div>
+                    <input type="text" id="admSearchMaster" oninput="renderMasterTable()" placeholder="Cari ID Inventory / Part No..." class="tactile-card rounded-xl px-3.5 py-2 text-xs font-mono-code w-full max-w-sm focus:outline-none">
+                    <div class="sticky-table-wrapper rounded-2xl border border-white/70">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="uppercase text-[10px]">
+                                    <th class="p-3">ID Inventory</th>
+                                    <th class="p-3">Part No</th>
+                                    <th class="p-3">Part Name</th>
+                                    <th class="p-3 text-center">SNP</th>
+                                    <th class="p-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admMasterTableBody" class="divide-y divide-slate-300/50 font-mono-code text-[11px]"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Order Delivery -->
+                <div id="adminTabOrder" class="admin-tab-panel hidden tactile-panel rounded-3xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-black text-slate-900">Order Delivery</h3>
+                            <p class="text-xs text-slate-600">Auto-filter area 7R &amp; firm (*) + pemetaan FUJITRANS vs TJU / SENOPATI</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="downloadOrderTemplate()" class="px-3 py-2 rounded-xl bg-white/80 text-slate-800 text-xs font-bold tactile-btn">Template .XLSX</button>
+                            <button type="button" onclick="document.getElementById('inputImportOrder').click()" class="px-3 py-2 rounded-xl bg-white/80 text-slate-800 text-xs font-bold tactile-btn">Import .XLSX/.CSV</button>
+                            <button type="button" onclick="openOrderFormModal()" class="px-3.5 py-2 rounded-xl bg-[#2C4359] text-white text-xs font-bold tactile-btn">+ Tambah Order</button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <input type="text" id="admSearchOrder" oninput="renderAdminOrderTable()" placeholder="Cari PO, Part No, Area..." class="tactile-card rounded-xl px-3.5 py-2 text-xs font-mono-code flex-1 min-w-[200px] max-w-sm focus:outline-none">
+                        <select id="admFilterFwd" onchange="renderAdminOrderTable()" class="tactile-card rounded-xl px-3 py-2 text-xs font-bold focus:outline-none">
+                            <option value="ALL">Semua Tujuan</option>
+                            <option value="FUJITRANS">FUJITRANS</option>
+                            <option value="TJU / SENOPATI">TJU / SENOPATI</option>
+                        </select>
+                    </div>
+                    <div class="sticky-table-wrapper rounded-2xl border border-white/70">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="uppercase text-[10px]">
+                                    <th class="p-3">Tanggal</th>
+                                    <th class="p-3">Tujuan / Area</th>
+                                    <th class="p-3">No. PO</th>
+                                    <th class="p-3">Part</th>
+                                    <th class="p-3 text-center">SNP</th>
+                                    <th class="p-3 text-center">Qty</th>
+                                    <th class="p-3 text-center">Kanban</th>
+                                    <th class="p-3 text-center">Status</th>
+                                    <th class="p-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admOrderTableBody" class="divide-y divide-slate-300/50 font-mono-code text-[11px]"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Storage Part Receh -->
+                <div id="adminTabReceh" class="admin-tab-panel hidden tactile-panel rounded-3xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-black text-slate-900">Storage Part Receh &amp; Mutasi IN/OUT</h3>
+                            <p class="text-xs text-slate-600">Stok rak receh, penyesuaian stok, return receh, dan bukti foto eviden</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="openReturnRecehModal()" class="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold tactile-btn">+ Return Receh (IN)</button>
+                            <button type="button" onclick="openRecehStockModal()" class="px-3.5 py-2 rounded-xl bg-amber-700 text-white text-xs font-bold tactile-btn">Set / Adjust Rak</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                        <div class="lg:col-span-5 sticky-table-wrapper rounded-2xl border border-white/70">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="uppercase text-[10px]">
+                                        <th class="p-3">Part No</th>
+                                        <th class="p-3">Rak</th>
+                                        <th class="p-3 text-center">Stok</th>
+                                        <th class="p-3 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admRecehStockBody" class="divide-y divide-slate-300/50 font-mono-code text-[11px]"></tbody>
+                            </table>
+                        </div>
+                        <div class="lg:col-span-7 sticky-table-wrapper rounded-2xl border border-white/70">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="uppercase text-[10px]">
+                                        <th class="p-3">Waktu</th>
+                                        <th class="p-3">Part</th>
+                                        <th class="p-3 text-center">Tipe</th>
+                                        <th class="p-3 text-center">Qty</th>
+                                        <th class="p-3">PO / Ket</th>
+                                        <th class="p-3 text-center">Foto</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admRecehMutasiBody" class="divide-y divide-slate-300/50 font-mono-code text-[11px]"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Roster Shift -->
+                <div id="adminTabRoster" class="admin-tab-panel hidden tactile-panel rounded-3xl p-5 space-y-4">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900">Roster Shift Otomatis (3 &rarr; 2 &rarr; 1)</h3>
+                        <p class="text-xs text-slate-600">Rotasi berbasis minggu dengan acuan hari Minggu</p>
+                    </div>
+                    <div class="sticky-table-wrapper rounded-2xl border border-white/70">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="uppercase text-[10px]">
+                                    <th class="p-3">Operator</th>
+                                    <th class="p-3">Acuan</th>
+                                    <th class="p-3 text-center">Minggu Ini</th>
+                                    <th class="p-3 text-center">Minggu Depan</th>
+                                    <th class="p-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admRosterTableBody" class="divide-y divide-slate-300/50 text-xs"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Manage Users -->
+                <div id="adminTabUsers" class="admin-tab-panel hidden tactile-panel rounded-3xl p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-base font-black text-slate-900">Manajemen Pengguna</h3>
+                            <p class="text-xs text-slate-600">Akun Operator &amp; Leader pada tabel database</p>
+                        </div>
+                        <button type="button" onclick="openUserFormModal()" class="px-3.5 py-2 rounded-xl bg-[#2C4359] text-white text-xs font-bold tactile-btn">+ Tambah User</button>
+                    </div>
+                    <div class="sticky-table-wrapper rounded-2xl border border-white/70">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="uppercase text-[10px]">
+                                    <th class="p-3">Username / NIK</th>
+                                    <th class="p-3">Nama</th>
+                                    <th class="p-3">Role</th>
+                                    <th class="p-3">Shift</th>
+                                    <th class="p-3 text-center">Status</th>
+                                    <th class="p-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admUsersTableBody" class="divide-y divide-slate-300/50 font-mono-code text-[11px]"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- History Scan -->
+                <div id="adminTabHistory" class="admin-tab-panel hidden tactile-panel rounded-3xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-black text-slate-900">History Scan Poka-Yoke</h3>
+                            <p class="text-xs text-slate-600">Audit log scan operator &amp; approval leader</p>
+                        </div>
+                        <button type="button" onclick="exportHistoryExcel()" class="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold tactile-btn">Export History .XLSX</button>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <input type="date" id="histStartDate" onchange="renderHistoryTable()" class="tactile-card rounded-xl px-3 py-1.5 text-xs font-mono-code">
+                        <input type="date" id="histEndDate" onchange="renderHistoryTable()" class="tactile-card rounded-xl px-3 py-1.5 text-xs font-mono-code">
+                        <input type="text" id="histSearch" oninput="renderHistoryTable()" placeholder="Cari PO, Part, NIK..." class="tactile-card rounded-xl px-3 py-1.5 text-xs font-mono-code flex-1 min-w-[180px]">
+                    </div>
+                    <div class="sticky-table-wrapper rounded-2xl border border-white/70">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="uppercase text-[10px]">
+                                    <th class="p-3">Waktu</th>
+                                    <th class="p-3">NIK / PIC</th>
+                                    <th class="p-3">PO</th>
+                                    <th class="p-3">Part</th>
+                                    <th class="p-3">QR Label</th>
+                                    <th class="p-3 text-center">Status</th>
+                                    <th class="p-3 text-center">Foto</th>
+                                    <th class="p-3">Keterangan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admHistoryTableBody" class="divide-y divide-slate-300/50 font-mono-code text-[11px]"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Setting Sistem -->
+                <div id="adminTabSettings" class="admin-tab-panel hidden tactile-panel rounded-3xl p-5 max-w-xl space-y-4">
+                    <h3 class="text-base font-black text-slate-900">Setting Sistem &amp; Freeze Receh</h3>
+                    <form onsubmit="saveSystemConfigForm(event)" class="space-y-3 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Durasi Freeze Cek Fisik Part Receh (Detik)</label>
+                            <input type="number" id="cfgFreezeSecInput" min="0" max="600" required class="tactile-card rounded-xl px-4 py-2.5 w-40 font-mono-code font-bold text-slate-900">
+                        </div>
+                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Konfigurasi</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Mobile Bottom Floating Navigation -->
+    <nav id="mobileBottomNav" class="md:hidden fixed bottom-3 inset-x-3 z-40 tactile-panel rounded-2xl px-2 py-1.5 flex items-center justify-around shadow-xl">
+        <button type="button" data-mob-nav="report" onclick="navigateTo('report')" class="mob-nav-btn flex flex-col items-center px-3 py-1 rounded-xl text-[10px] font-bold text-slate-900 bg-white/80">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 mb-0.5"></i>
+            <span>Report</span>
+        </button>
+        <button type="button" data-mob-nav="operator" onclick="openRoleOrLogin('OPERATOR')" class="mob-nav-btn flex flex-col items-center px-3 py-1 rounded-xl text-[10px] font-bold text-slate-600">
+            <i data-lucide="scan-barcode" class="w-4 h-4 mb-0.5"></i>
+            <span>Operator</span>
+        </button>
+        <button type="button" data-mob-nav="leader" onclick="openRoleOrLogin('LEADER')" class="mob-nav-btn flex flex-col items-center px-3 py-1 rounded-xl text-[10px] font-bold text-slate-600">
+            <i data-lucide="check-check" class="w-4 h-4 mb-0.5"></i>
+            <span>Leader</span>
+        </button>
+        <button type="button" data-mob-nav="admin" onclick="openRoleOrLogin('ADMIN')" class="mob-nav-btn flex flex-col items-center px-3 py-1 rounded-xl text-[10px] font-bold text-slate-600">
+            <i data-lucide="shield" class="w-4 h-4 mb-0.5"></i>
+            <span>Admin</span>
+        </button>
+    </nav>
+
+    <!-- Modal Dialog -->
+    <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="tactile-card rounded-3xl max-w-md w-full p-6 relative max-h-[90vh] overflow-y-auto">
+            <button type="button" onclick="closeAppModal()" class="absolute top-4 right-4 p-1.5 rounded-xl bg-white/70 text-slate-600 hover:text-slate-900">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <div id="modalBodyContent"></div>
+        </div>
+    </div>
+
+    <!-- Hidden File Inputs -->
+    <input type="file" id="recehPhotoFileInput" accept="image/*" capture="environment" class="hidden" onchange="onRecehPhotoSelected(event)">
+    <input type="file" id="inputImportMaster" accept=".xlsx,.xls,.csv" class="hidden" onchange="onImportMasterFile(event)">
+    <input type="file" id="inputImportOrder" accept=".xlsx,.xls,.csv" class="hidden" onchange="onImportOrderFile(event)">
+
+    <script>
+        // =====================================================================
+        // KONFIGURASI DEPLOYMENT & SUPABASE
+        // =====================================================================
+        const IS_PREVIEW = true; // Ubah menjadi false SAAT DEPLOY agar mode preview hilang & 100% terhubung ke Supabase
+        const SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co";
+        const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+        const sbClient = (!IS_PREVIEW && SUPABASE_URL.startsWith("http") && window.supabase)
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            : null;
+
+        const FUJITRANS_CODES = ['7R01', '7R02', '7R05', '7R07', '7R81', '7R82', '7R83', '7R85'];
+        const SENOPATI_CODES = ['7R03', '7R06', '7R87', '7R10', '7R11'];
+        const ROTATION_CYCLE = [3, 2, 1];
+        const SESSION_STORAGE_KEY = 'mmki_kd_table_user_v1';
+
+        const STATE = {
+            view: 'report',
+            adminTab: 'dashboard',
+            currentUser: null,
+            voiceEnabled: true,
+            masterParts: [],
+            orders: [],
+            users: [],
+            rosters: [],
+            stockReceh: [],
+            mutasiReceh: [],
+            scanLogs: [],
+            freezeSec: 10,
+            opSession: {
+                poOpen: false,
+                poNo: '',
+                step: 'SCAN_PO',
+                pendingPartNo: '',
+                pendingInvPrefix: '',
+                pendingOrderRow: null
+            },
+            ldrSession: {
+                poOpen: false,
+                poNo: '',
+                frozen: false,
+                progress: [],
+                scanned23: [],
+                scannedSummary: []
+            },
+            charts: { bar: null, doughnut: null }
+        };
+
+        let freezeIntervalId = null;
+        let freezeBeepId = null;
+        let freezeLeft = 0;
+        let pendingPhotoDataUrl = null;
+
+        function todayIso() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function shiftIso(baseStr, deltaDays) {
+            const base = baseStr ? new Date(baseStr.replace(/-/g, '/')) : new Date();
+            base.setDate(base.getDate() + deltaDays);
+            return `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+        }
+
+        function classifyForwarder(area) {
+            const code = String(area || '').trim().toUpperCase();
+            if (!code) return 'LAINNYA';
+            if (FUJITRANS_CODES.some(c => code.startsWith(c))) return 'FUJITRANS';
+            if (SENOPATI_CODES.some(c => code.startsWith(c))) return 'TJU / SENOPATI';
+            return 'LAINNYA';
+        }
+
+        function forwarderBadgeHtml(fwd, area) {
+            const f = String(fwd || classifyForwarder(area)).toUpperCase();
+            const suffix = area ? ` (${area})` : '';
+            if (f === 'FUJITRANS') {
+                return `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-sky-700 text-white shadow-xs whitespace-nowrap">FUJITRANS${suffix}</span>`;
+            }
+            if (f.includes('SENOPATI') || f.includes('TJU')) {
+                return `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-700 text-white shadow-xs whitespace-nowrap">TJU / SENOPATI${suffix}</span>`;
+            }
+            return `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-600 text-white whitespace-nowrap">${area || 'UMUM'}</span>`;
+        }
+
+        function computeShift(baseDateStr, baseShiftNum, weeksOffset = 0) {
+            const target = new Date();
+            target.setDate(target.getDate() + weeksOffset * 7);
+            target.setHours(0, 0, 0, 0);
+            const ref = new Date(String(baseDateStr || todayIso()).replace(/-/g, '/'));
+            ref.setHours(0, 0, 0, 0);
+            const anchor = new Date(2026, 0, 4);
+            anchor.setHours(0, 0, 0, 0);
+            const diffWeeks = Math.floor((target - anchor) / 604800000) - Math.floor((ref - anchor) / 604800000);
+            const bNum = parseInt(baseShiftNum, 10) || 1;
+            const bIdx = ROTATION_CYCLE.indexOf(bNum) !== -1 ? ROTATION_CYCLE.indexOf(bNum) : 0;
+            const num = ROTATION_CYCLE[((bIdx + diffWeeks) % 3 + 3) % 3];
+            const labels = { 1: 'Shift 1 (Pagi)', 2: 'Shift 2 (Siang)', 3: 'Shift 3 (Malam)' };
+            return { num, label: labels[num] || `Shift ${num}` };
+        }
+
+        function speakId(text) {
+            if (!STATE.voiceEnabled || !('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(String(text));
+                u.lang = 'id-ID';
+                u.rate = 1.0;
+                window.speechSynthesis.speak(u);
+            } catch (_) {}
+        }
+
+        function toggleVoice() {
+            STATE.voiceEnabled = !STATE.voiceEnabled;
+            const icon = document.getElementById('voiceIconBtn');
+            if (icon) icon.setAttribute('data-lucide', STATE.voiceEnabled ? 'volume-2' : 'volume-x');
+            lucide.createIcons();
+            showToast('Suara', STATE.voiceEnabled ? 'Suara aktif' : 'Suara dimatikan');
+        }
+
+        function showToast(title, desc, variant = 'info') {
+            const box = document.getElementById('toastBox');
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastDesc').textContent = desc;
+            box.classList.remove('hidden', 'border-l-rose-600', 'border-l-teal-700', 'border-l-cyan-800');
+            if (variant === 'error') box.classList.add('border-l-rose-600');
+            else if (variant === 'success') box.classList.add('border-l-teal-700');
+            else box.classList.add('border-l-cyan-800');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(hideToast, 4000);
+        }
+
+        function hideToast() {
+            document.getElementById('toastBox')?.classList.add('hidden');
+        }
+
+        function openModal(html) {
+            document.getElementById('modalBodyContent').innerHTML = html;
+            document.getElementById('modalBackdrop').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeAppModal() {
+            document.getElementById('modalBackdrop').classList.add('hidden');
+        }
+
+        // =====================================================================
+        // SEED DATA MINIMALIS (HANYA DIPAKAI SAAT IS_PREVIEW = true)
+        // =====================================================================
+        function loadPreviewDummyData() {
+            const t = todayIso();
+            STATE.freezeSec = 10;
+            STATE.masterParts = [
+                { id: 1, id_inventory: '501096', part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', snp: 12 },
+                { id: 2, id_inventory: '500953S', part_no: '1375B077', part_name: 'RESERVOIR ASSY, WATER', snp: 20 }
+            ];
+            STATE.orders = [
+                {
+                    id: 1,
+                    delivery_date: t,
+                    po_no: '2004560523',
+                    part_no: '1375A924',
+                    part_name: 'TANK ASSY, CONDENSER',
+                    qty_order: 28,
+                    snp: 12,
+                    total_kanban: 3,
+                    scanned_kanban: 3,
+                    status: 'WAIT_LEADER_CHECK',
+                    leader_check: 'PENDING',
+                    item_line: '00010',
+                    receiving_area: '7R01',
+                    forwarder: 'FUJITRANS'
+                },
+                {
+                    id: 2,
+                    delivery_date: t,
+                    po_no: '2004560524',
+                    part_no: '1375B077',
+                    part_name: 'RESERVOIR ASSY, WATER',
+                    qty_order: 40,
+                    snp: 20,
+                    total_kanban: 2,
+                    scanned_kanban: 0,
+                    status: 'OPEN',
+                    leader_check: 'PENDING',
+                    item_line: '00010',
+                    receiving_area: '7R03',
+                    forwarder: 'TJU / SENOPATI'
+                }
+            ];
+            STATE.users = [
+                { id: 1, username: 'OP001', pin_or_password: '', full_name: 'Ahmad Fauzi', role: 'OPERATOR', shift: 'Shift 1 (Pagi)', is_active: true },
+                { id: 2, username: 'LDR001', pin_or_password: '', full_name: 'Sunaryo', role: 'LEADER', shift: 'All Shift', is_active: true }
+            ];
+            STATE.rosters = [
+                { id: 1, username: 'OP001', base_date: t, base_shift: 1, note: 'Preview' }
+            ];
+            STATE.stockReceh = [
+                { id: 1, part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', lokasi_rak: 'RAK-R01-A', stock_qty: 12, satuan: 'PCS', last_update: t }
+            ];
+            STATE.mutasiReceh = [
+                { id: 1, created_at: `${t} 08:15:00`, part_no: '1375A924', mutation_type: 'IN', qty: 12, po_ref: 'INBOUND', pic: 'OP001', note: 'Stok awal rak receh', photo_url: '' }
+            ];
+            STATE.scanLogs = [
+                { id: 1, created_at: `${t} 08:30:00`, operator_nik: 'OP001', po_no: '2004560523', part_no: '1375A924', kanban_barcode: '1375A924', qr_label: '501096PAKINGRECEH', status_match: 'MATCH (+1 COUNT)', remark: 'MATCH RECEH (4 pcs)', photo_url: '' }
+            ];
+        }
+
+        // =====================================================================
+        // SUPABASE DATA LAYER (100% AKTIF SAAT IS_PREVIEW = false)
+        // =====================================================================
+        async function syncAllData(notify = false) {
+            if (IS_PREVIEW) {
+                loadPreviewDummyData();
+                refreshCurrentView();
+                if (notify) showToast('Preview Sync', 'Data memori lokal diperbarui.');
+                return;
+            }
+            if (!sbClient) {
+                showToast('Konfigurasi Belum Lengkap', 'Isi SUPABASE_URL dan SUPABASE_ANON_KEY.', 'error');
+                return;
+            }
+            try {
+                const [mpRes, ordRes, usrRes, rosRes, srRes, mrRes, logRes, cfgRes] = await Promise.all([
+                    sbClient.from('master_parts').select('*').order('part_no', { ascending: true }),
+                    sbClient.from('orders').select('*').order('id', { ascending: true }),
+                    sbClient.from('app_users').select('*').order('id', { ascending: true }),
+                    sbClient.from('roster_shifts').select('*').order('id', { ascending: true }),
+                    sbClient.from('stock_receh').select('*').order('part_no', { ascending: true }),
+                    sbClient.from('mutasi_receh').select('*').order('created_at', { ascending: false }).limit(100),
+                    sbClient.from('scan_logs').select('*').order('created_at', { ascending: false }).limit(500),
+                    sbClient.from('system_config').select('*')
+                ]);
+
+                if (mpRes.error) throw mpRes.error;
+                if (ordRes.error) throw ordRes.error;
+
+                STATE.masterParts = mpRes.data || [];
+                STATE.orders = (ordRes.data || []).map(r => ({
+                    ...r,
+                    qty_order: Number(r.qty_order) || 0,
+                    snp: Number(r.snp) || 1,
+                    total_kanban: Number(r.total_kanban) || 1,
+                    scanned_kanban: Number(r.scanned_kanban) || 0,
+                    forwarder: r.forwarder || classifyForwarder(r.receiving_area)
+                }));
+                STATE.users = usrRes.data || [];
+                STATE.rosters = rosRes.data || [];
+                STATE.stockReceh = srRes.data || [];
+                STATE.mutasiReceh = mrRes.data || [];
+                STATE.scanLogs = logRes.data || [];
+
+                const freezeCfg = (cfgRes.data || []).find(c => c.config_key === 'LEADER_RECEH_FREEZE_SEC');
+                if (freezeCfg) {
+                    const parsed = parseInt(freezeCfg.config_value, 10);
+                    if (!isNaN(parsed) && parsed >= 0) STATE.freezeSec = parsed;
+                }
+
+                refreshCurrentView();
+                if (notify) showToast('Tersinkron', 'Data terbaru dimuat dari Supabase.', 'success');
+            } catch (err) {
+                showToast('Gagal Sinkron', err.message || String(err), 'error');
+            }
+        }
+
+        // =====================================================================
+        // AUTHENTICATION (HYBRID: SUPABASE AUTH FOR ADMIN, TABLE FOR USER)
+        // =====================================================================
+        function toggleAccessMenu() {
+            document.getElementById('accessDropdownMenu')?.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            const wrap = document.getElementById('accessDropdownWrap');
+            const menu = document.getElementById('accessDropdownMenu');
+            if (wrap && menu && !wrap.contains(e.target)) menu.classList.add('hidden');
+        });
+
+        function openRoleOrLogin(role) {
+            if (STATE.currentUser) {
+                if (role === 'ADMIN' && STATE.currentUser.role !== 'ADMIN') {
+                    openLoginModal('ADMIN');
+                    return;
+                }
+                if (role === 'LEADER' && !['LEADER', 'ADMIN'].includes(STATE.currentUser.role)) {
+                    openLoginModal('LEADER');
+                    return;
+                }
+                navigateTo(role.toLowerCase());
+                return;
+            }
+            openLoginModal(role);
+        }
+
+        function quickPreviewLogin(role) {
+            if (!IS_PREVIEW) return;
+            const userMap = {
+                OPERATOR: { authType: 'TABLE_USER', username: 'OP001', name: 'Ahmad Fauzi', role: 'OPERATOR', shift: 'Shift 1 (Pagi)' },
+                LEADER: { authType: 'TABLE_USER', username: 'LDR001', name: 'Sunaryo', role: 'LEADER', shift: 'All Shift' },
+                ADMIN: { authType: 'SUPABASE_AUTH', username: 'ADMIN', name: 'Admin Preview', role: 'ADMIN', shift: 'All Shift' }
+            };
+            STATE.currentUser = userMap[role];
+            updateUserHeader();
+            navigateTo(role.toLowerCase());
+            showToast('Preview Login', `Masuk sebagai ${STATE.currentUser.name} (${role})`, 'success');
+        }
+
+        function openLoginModal(role) {
+            document.getElementById('accessDropdownMenu')?.classList.add('hidden');
+            if (role === 'ADMIN') {
+                openModal(`
+                    <form onsubmit="submitAdminLogin(event)" class="space-y-4 text-xs">
+                        <div>
+                            <span class="px-2.5 py-0.5 rounded-full bg-[#2C4359] text-white text-[10px] font-extrabold uppercase">Supabase Auth</span>
+                            <h3 class="text-base font-black text-slate-900 mt-1.5">Login Administrator</h3>
+                            <p class="text-slate-600">Masuk menggunakan Email &amp; Password Supabase Auth.</p>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Email Admin</label>
+                            <input type="email" id="admLoginEmail" required placeholder="admin@perusahaan.com" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 text-slate-900 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Password</label>
+                            <input type="password" id="admLoginPass" required placeholder="••••••••" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 text-slate-900 focus:outline-none">
+                        </div>
+                        <button type="submit" id="btnAdmLoginSubmit" class="w-full py-2.5 rounded-xl bg-[#2C4359] hover:bg-[#1E3142] text-white font-extrabold tactile-btn">Masuk Admin</button>
+                    </form>
+                `);
+            } else {
+                openModal(`
+                    <form onsubmit="submitTableUserLogin(event, '${role}')" class="space-y-4 text-xs">
+                        <div>
+                            <span class="px-2.5 py-0.5 rounded-full bg-cyan-900 text-white text-[10px] font-extrabold uppercase">Tabel ${role}</span>
+                            <h3 class="text-base font-black text-slate-900 mt-1.5">Login ${role}</h3>
+                            <p class="text-slate-600">Masukkan Username / NIK yang terdaftar di database.</p>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Username / NIK</label>
+                            <input type="text" id="tblUserId" required placeholder="${role === 'LEADER' ? 'LDR001' : 'OP001'}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono-code uppercase text-slate-900 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">PIN / Password (Opsional jika kosong)</label>
+                            <input type="password" id="tblUserPin" placeholder="Kosongkan jika tidak diset" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 text-slate-900 focus:outline-none">
+                        </div>
+                        <button type="submit" id="btnTblLoginSubmit" class="w-full py-2.5 rounded-xl bg-cyan-900 hover:bg-cyan-950 text-white font-extrabold tactile-btn">Masuk ${role}</button>
+                    </form>
+                `);
+            }
+        }
+
+        async function submitAdminLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('admLoginEmail').value.trim();
+            const password = document.getElementById('admLoginPass').value;
+            const btn = document.getElementById('btnAdmLoginSubmit');
+
+            if (IS_PREVIEW) {
+                STATE.currentUser = { authType: 'SUPABASE_AUTH', username: email, name: 'Administrator', role: 'ADMIN', shift: 'All Shift' };
+                closeAppModal();
+                updateUserHeader();
+                navigateTo('admin');
+                return;
+            }
+
+            if (!sbClient) {
+                showToast('Error', 'Klien Supabase belum terinisialisasi.', 'error');
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'Memverifikasi...';
+            try {
+                const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+                localStorage.removeItem(SESSION_STORAGE_KEY);
+                STATE.currentUser = {
+                    authType: 'SUPABASE_AUTH',
+                    username: data.user?.email || email,
+                    name: data.user?.email || 'Administrator',
+                    role: 'ADMIN',
+                    shift: 'All Shift'
+                };
+                closeAppModal();
+                updateUserHeader();
+                navigateTo('admin');
+                showToast('Berhasil Masuk', 'Sesi Admin Supabase Auth aktif.', 'success');
+            } catch (err) {
+                showToast('Login Gagal', err.message || 'Kredensial Admin tidak valid.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Masuk Admin';
+            }
+        }
+
+        async function submitTableUserLogin(e, expectedRole) {
+            e.preventDefault();
+            const nikInput = document.getElementById('tblUserId').value.trim().toUpperCase();
+            const pinInput = document.getElementById('tblUserPin').value;
+            const btn = document.getElementById('btnTblLoginSubmit');
+
+            if (IS_PREVIEW) {
+                const found = STATE.users.find(u => u.username.toUpperCase() === nikInput);
+                if (!found) {
+                    showToast('Tidak Ditemukan', `NIK ${nikInput} tidak ada di data preview.`, 'error');
+                    return;
+                }
+                STATE.currentUser = {
+                    authType: 'TABLE_USER',
+                    username: found.username,
+                    name: found.full_name,
+                    role: found.role,
+                    shift: found.shift
+                };
+                closeAppModal();
+                updateUserHeader();
+                navigateTo(expectedRole.toLowerCase());
+                return;
+            }
+
+            if (!sbClient) {
+                showToast('Error', 'Klien Supabase belum terinisialisasi.', 'error');
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'Memeriksa...';
+            try {
+                const { data, error } = await sbClient
+                    .from('app_users')
+                    .select('*')
+                    .ilike('username', nikInput)
+                    .eq('is_active', true)
+                    .maybeSingle();
+
+                if (error) throw error;
+                if (!data) {
+                    showToast('Login Gagal', `Username/NIK "${nikInput}" tidak ditemukan atau non-aktif.`, 'error');
+                    return;
+                }
+                if (expectedRole === 'LEADER' && !['LEADER', 'ADMIN'].includes(String(data.role).toUpperCase())) {
+                    showToast('Akses Ditolak', `Akun ini ber-role ${data.role}, bukan LEADER.`, 'error');
+                    return;
+                }
+                if (data.pin_or_password && String(data.pin_or_password) !== String(pinInput)) {
+                    showToast('PIN Salah', 'PIN / Password tidak sesuai.', 'error');
+                    return;
+                }
+
+                const rosterRow = STATE.rosters.find(r => String(r.username).toUpperCase() === String(data.username).toUpperCase());
+                const shiftLabel = (data.role === 'OPERATOR' && rosterRow)
+                    ? computeShift(rosterRow.base_date, rosterRow.base_shift, 0).label
+                    : (data.shift || 'Shift 1 (Pagi)');
+
+                STATE.currentUser = {
+                    authType: 'TABLE_USER',
+                    username: data.username,
+                    name: data.full_name,
+                    role: String(data.role).toUpperCase(),
+                    shift: shiftLabel
+                };
+                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(STATE.currentUser));
+                closeAppModal();
+                updateUserHeader();
+                navigateTo(expectedRole.toLowerCase());
+                showToast('Selamat Datang', `${data.full_name} (${shiftLabel})`, 'success');
+                speakId(`Selamat datang, ${data.full_name}`);
+            } catch (err) {
+                showToast('Error Login', err.message || String(err), 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = `Masuk ${expectedRole}`;
+            }
+        }
+
+        async function logoutCurrentUser() {
+            if (!IS_PREVIEW && sbClient && STATE.currentUser?.authType === 'SUPABASE_AUTH') {
+                await sbClient.auth.signOut().catch(() => {});
+            }
+            localStorage.removeItem(SESSION_STORAGE_KEY);
+            STATE.currentUser = null;
+            resetOperatorStation();
+            resetLeaderStation();
+            updateUserHeader();
+            navigateTo('report');
+            showToast('Keluar', 'Sesi telah diakhiri.');
+        }
+
+        function updateUserHeader() {
+            const drop = document.getElementById('accessDropdownWrap');
+            const pill = document.getElementById('activeUserPill');
+            if (STATE.currentUser) {
+                drop?.classList.add('hidden');
+                pill?.classList.remove('hidden');
+                pill?.classList.add('flex');
+                document.getElementById('activeUserName').textContent = STATE.currentUser.name;
+                document.getElementById('activeUserMeta').textContent = `${STATE.currentUser.role} • ${STATE.currentUser.shift}`;
+            } else {
+                drop?.classList.remove('hidden');
+                pill?.classList.add('hidden');
+                pill?.classList.remove('flex');
+            }
+        }
+
+        // =====================================================================
+        // NAVIGATION
+        // =====================================================================
+        function navigateTo(targetView) {
+            STATE.view = targetView;
+            ['viewReport', 'viewOperator', 'viewLeader', 'viewAdmin'].forEach(id => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+            const map = { report: 'viewReport', operator: 'viewOperator', leader: 'viewLeader', admin: 'viewAdmin' };
+            document.getElementById(map[targetView] || 'viewReport')?.classList.remove('hidden');
+
+            document.querySelectorAll('.mob-nav-btn').forEach(btn => {
+                const active = btn.dataset.mobNav === targetView;
+                btn.classList.toggle('bg-white/80', active);
+                btn.classList.toggle('text-slate-900', active);
+                btn.classList.toggle('text-slate-600', !active);
+            });
+
+            refreshCurrentView();
+            lucide.createIcons();
+        }
+
+        function refreshCurrentView() {
+            if (STATE.view === 'report') renderReportDashboard();
+            else if (STATE.view === 'operator') renderOperatorStation();
+            else if (STATE.view === 'leader') renderLeaderStation();
+            else if (STATE.view === 'admin') switchAdminTab(STATE.adminTab);
+        }
+
+        // =====================================================================
+        // REPORT DASHBOARD & EXCEL EXPORT
+        // =====================================================================
+        function groupOrdersByPo(rows) {
+            const map = {};
+            (rows || []).forEach(r => {
+                const poNo = String(r.po_no || '').trim().toUpperCase();
+                if (!poNo) return;
+                if (!map[poNo]) {
+                    map[poNo] = {
+                        po_no: poNo,
+                        delivery_date: r.delivery_date,
+                        receiving_area: r.receiving_area || '',
+                        forwarder: r.forwarder || classifyForwarder(r.receiving_area),
+                        leader_check: r.leader_check || 'PENDING',
+                        status: 'OPEN',
+                        items: []
+                    };
+                }
+                const poObj = map[poNo];
+                if (!poObj.receiving_area && r.receiving_area) {
+                    poObj.receiving_area = r.receiving_area;
+                    poObj.forwarder = r.forwarder || classifyForwarder(r.receiving_area);
+                }
+                if (String(r.leader_check || '').toUpperCase().includes('APPROVED')) {
+                    poObj.leader_check = r.leader_check;
+                }
+                poObj.items.push(r);
+            });
+
+            Object.values(map).forEach(po => {
+                const closedByFlag = String(po.leader_check || '').toUpperCase().includes('APPROVED') ||
+                    po.items.every(it => String(it.status || '').toUpperCase() === 'CLOSED');
+                const allDone = po.items.length > 0 && po.items.every(it => Number(it.scanned_kanban) >= Number(it.total_kanban));
+                const anyStarted = po.items.some(it => Number(it.scanned_kanban) > 0);
+
+                if (closedByFlag) po.status = 'CLOSED';
+                else if (allDone) po.status = 'WAIT_LEADER_CHECK';
+                else if (anyStarted) po.status = 'IN_PROGRESS';
+                else po.status = 'OPEN';
+            });
+
+            return Object.values(map);
+        }
+
+        function getFilteredPoGroups() {
+            const sDate = document.getElementById('repStartDate')?.value || '';
+            const eDate = document.getElementById('repEndDate')?.value || '';
+            const fwd = document.getElementById('repForwarder')?.value || 'ALL';
+            const st = document.getElementById('repStatus')?.value || 'ALL';
+
+            const baseGroups = groupOrdersByPo(STATE.orders).filter(po => {
+                if (sDate && po.delivery_date < sDate) return false;
+                if (eDate && po.delivery_date > eDate) return false;
+                if (st !== 'ALL' && po.status !== st) return false;
+                return true;
+            });
+
+            return { baseGroups, filteredGroups: baseGroups.filter(po => fwd === 'ALL' || po.forwarder === fwd) };
+        }
+
+        function renderReportDashboard() {
+            const { baseGroups, filteredGroups } = getFilteredPoGroups();
+
+            let ftPo = 0, ftClosed = 0, ftWait = 0, ftQty = 0, ftPrep = 0;
+            let tjuPo = 0, tjuClosed = 0, tjuWait = 0, tjuQty = 0, tjuPrep = 0;
+
+            baseGroups.forEach(po => {
+                const isClosed = po.status === 'CLOSED';
+                const isWait = po.status === 'WAIT_LEADER_CHECK';
+                let qSum = 0, pSum = 0;
+                po.items.forEach(it => {
+                    const q = Number(it.qty_order) || 0;
+                    const snp = Number(it.snp) || 1;
+                    const tk = Number(it.total_kanban) || Math.ceil(q / snp);
+                    const sk = Number(it.scanned_kanban) || 0;
+                    qSum += q;
+                    pSum += sk >= tk ? q : Math.min(q, sk * snp);
+                });
+                if (po.forwarder === 'FUJITRANS') {
+                    ftPo++; if (isClosed) ftClosed++; if (isWait) ftWait++; ftQty += qSum; ftPrep += pSum;
+                } else if (po.forwarder === 'TJU / SENOPATI') {
+                    tjuPo++; if (isClosed) tjuClosed++; if (isWait) tjuWait++; tjuQty += qSum; tjuPrep += pSum;
+                }
+            });
+
+            const ftPct = ftQty > 0 ? Math.round((ftPrep / ftQty) * 100) : 0;
+            const tjuPct = tjuQty > 0 ? Math.round((tjuPrep / tjuQty) * 100) : 0;
+
+            document.getElementById('ftPoCount').textContent = ftPo;
+            document.getElementById('ftQtyOrder').textContent = ftQty.toLocaleString();
+            const ftClosedColor = (ftPo > 0 && ftClosed >= ftPo) ? 'text-emerald-800' : 'text-rose-600';
+            document.getElementById('ftPoClosed').innerHTML = `<span class="${ftClosedColor}">${ftClosed}</span> / ${ftPo}`;
+            const ftNoteEl = document.getElementById('ftClosedNote');
+            if (ftNoteEl) {
+                if (ftPo > 0 && ftClosed >= ftPo) {
+                    ftNoteEl.className = 'text-[9px] font-sans font-extrabold text-emerald-800 block mt-0.5 leading-tight';
+                    ftNoteEl.textContent = '✓ Approved Leader';
+                } else if (ftWait > 0) {
+                    ftNoteEl.className = 'text-[9px] font-sans font-extrabold text-amber-800 block mt-0.5 leading-tight';
+                    ftNoteEl.textContent = `⏳ ${ftWait} Wait Leader Check`;
+                } else {
+                    ftNoteEl.textContent = '';
+                }
+            }
+            document.getElementById('ftPctBadge').textContent = `${ftPct}%`;
+            document.getElementById('ftProgressBar').style.width = `${ftPct}%`;
+            const ftPrepColor = (ftQty > 0 && ftPrep >= ftQty) ? 'text-emerald-800' : 'text-rose-600';
+            document.getElementById('ftProgressLabel').innerHTML = `<span class="${ftPrepColor}">${ftPrep.toLocaleString()}</span> / ${ftQty.toLocaleString()} Pcs`;
+            const ftWater = document.getElementById('ftWaterFill');
+            if (ftWater) ftWater.style.width = `${ftPct}%`;
+
+            document.getElementById('tjuPoCount').textContent = tjuPo;
+            document.getElementById('tjuQtyOrder').textContent = tjuQty.toLocaleString();
+            const tjuClosedColor = (tjuPo > 0 && tjuClosed >= tjuPo) ? 'text-emerald-800' : 'text-rose-600';
+            document.getElementById('tjuPoClosed').innerHTML = `<span class="${tjuClosedColor}">${tjuClosed}</span> / ${tjuPo}`;
+            const tjuNoteEl = document.getElementById('tjuClosedNote');
+            if (tjuNoteEl) {
+                if (tjuPo > 0 && tjuClosed >= tjuPo) {
+                    tjuNoteEl.className = 'text-[9px] font-sans font-extrabold text-emerald-800 block mt-0.5 leading-tight';
+                    tjuNoteEl.textContent = '✓ Approved Leader';
+                } else if (tjuWait > 0) {
+                    tjuNoteEl.className = 'text-[9px] font-sans font-extrabold text-amber-800 block mt-0.5 leading-tight';
+                    tjuNoteEl.textContent = `⏳ ${tjuWait} Wait Leader Check`;
+                } else {
+                    tjuNoteEl.textContent = '';
+                }
+            }
+            document.getElementById('tjuPctBadge').textContent = `${tjuPct}%`;
+            document.getElementById('tjuProgressBar').style.width = `${tjuPct}%`;
+            const tjuPrepColor = (tjuQty > 0 && tjuPrep >= tjuQty) ? 'text-emerald-800' : 'text-rose-600';
+            document.getElementById('tjuProgressLabel').innerHTML = `<span class="${tjuPrepColor}">${tjuPrep.toLocaleString()}</span> / ${tjuQty.toLocaleString()} Pcs`;
+            const tjuWater = document.getElementById('tjuWaterFill');
+            if (tjuWater) tjuWater.style.width = `${tjuPct}%`;
+
+            const items = filteredGroups.flatMap(g => g.items);
+            const totalQty = items.reduce((s, r) => s + (Number(r.qty_order) || 0), 0);
+            let prepQty = 0;
+            items.forEach(r => {
+                const q = Number(r.qty_order) || 0;
+                const snp = Number(r.snp) || 1;
+                const tk = Number(r.total_kanban) || Math.ceil(q / snp);
+                const sk = Number(r.scanned_kanban) || 0;
+                prepQty += sk >= tk ? q : Math.min(q, sk * snp);
+            });
+            const remQty = Math.max(0, totalQty - prepQty);
+            const achPct = totalQty > 0 ? Math.round((prepQty / totalQty) * 100) : 0;
+
+            document.getElementById('kpiTotalPo').textContent = filteredGroups.length;
+            document.getElementById('kpiTotalItems').textContent = items.length;
+            document.getElementById('kpiTotalQty').textContent = totalQty.toLocaleString();
+            const achColor = (totalQty > 0 && prepQty >= totalQty) ? 'text-emerald-700' : 'text-rose-600';
+            const kpiPctEl = document.getElementById('kpiAchPct');
+            kpiPctEl.textContent = `${achPct}%`;
+            kpiPctEl.className = `text-2xl sm:text-3xl font-black font-mono-code ${achColor} mt-1`;
+            document.getElementById('kpiAchSub').innerHTML = `<span class="${achColor} font-extrabold">${prepQty.toLocaleString()}</span> / ${totalQty.toLocaleString()} Pcs`;
+            const kpiBar = document.getElementById('kpiAchProgressBar');
+            if (kpiBar) kpiBar.style.width = `${achPct}%`;
+            const kpiFillBg = document.getElementById('kpiAchFillBg');
+            if (kpiFillBg) kpiFillBg.style.width = `${achPct}%`;
+            document.getElementById('lblPreparedSum').innerHTML = `<span class="${achColor}">${prepQty.toLocaleString()}</span> Prepared`;
+            document.getElementById('lblOutstandingSum').textContent = `${remQty.toLocaleString()} Sisa`;
+
+            const cOpen = filteredGroups.filter(p => p.status === 'OPEN').length;
+            const cProg = filteredGroups.filter(p => p.status === 'IN_PROGRESS').length;
+            const cWait = filteredGroups.filter(p => p.status === 'WAIT_LEADER_CHECK').length;
+            const cClosed = filteredGroups.filter(p => p.status === 'CLOSED').length;
+            const gLen = filteredGroups.length;
+
+            const kpiNoteEl = document.getElementById('kpiAchStatusNote');
+            if (kpiNoteEl) {
+                if (gLen > 0 && cClosed >= gLen) {
+                    kpiNoteEl.className = 'text-[10px] font-sans font-bold text-emerald-800 block mt-0.5';
+                    kpiNoteEl.textContent = '✓ Semua PO Closed & Approved';
+                } else if (cWait > 0) {
+                    kpiNoteEl.className = 'text-[10px] font-sans font-bold text-amber-800 block mt-0.5';
+                    kpiNoteEl.textContent = `⏳ ${cWait} PO Prepare Selesai • Wait Leader Check`;
+                } else {
+                    kpiNoteEl.textContent = '';
+                }
+            }
+
+            document.getElementById('cntPoOpen').textContent = cOpen;
+            document.getElementById('cntPoProg').textContent = cProg;
+            document.getElementById('cntPoWait').textContent = cWait;
+            document.getElementById('cntPoClosed').textContent = cClosed;
+            document.getElementById('poClosedSummaryPill').textContent = `${cClosed} / ${gLen} PO Closed`;
+
+            const pOpen = gLen > 0 ? Math.round((cOpen / gLen) * 100) : 0;
+            const pProg = gLen > 0 ? Math.round((cProg / gLen) * 100) : 0;
+            const pWait = gLen > 0 ? Math.round((cWait / gLen) * 100) : 0;
+            const pClosed = gLen > 0 ? Math.round((cClosed / gLen) * 100) : 0;
+            document.getElementById('pctPoOpen').textContent = `${pOpen}%`;
+            document.getElementById('pctPoProg').textContent = `${pProg}%`;
+            document.getElementById('pctPoWait').textContent = `${pWait}%`;
+            document.getElementById('pctPoClosed').textContent = `${pClosed}%`;
+
+            if (gLen > 0) {
+                document.getElementById('segClosed').style.width = `${(cClosed / gLen) * 100}%`;
+                document.getElementById('segWait').style.width = `${(cWait / gLen) * 100}%`;
+                document.getElementById('segProg').style.width = `${(cProg / gLen) * 100}%`;
+                document.getElementById('segOpen').style.width = `${(cOpen / gLen) * 100}%`;
+            } else {
+                document.getElementById('segClosed').style.width = '0%';
+                document.getElementById('segWait').style.width = '0%';
+                document.getElementById('segProg').style.width = '0%';
+                document.getElementById('segOpen').style.width = '100%';
+            }
+
+            const tbody = document.getElementById('reportOrderTableBody');
+            if (!filteredGroups.length) {
+                tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-slate-600 font-sans">Belum ada data order sesuai filter.</td></tr>`;
+            } else {
+                tbody.innerHTML = filteredGroups.flatMap(po => po.items.map(it => {
+                    const stColor = po.status === 'CLOSED'
+                        ? 'bg-teal-800/15 text-teal-950'
+                        : po.status === 'WAIT_LEADER_CHECK'
+                            ? 'bg-amber-500/20 text-amber-950'
+                            : po.status === 'IN_PROGRESS'
+                                ? 'bg-cyan-800/15 text-cyan-950'
+                                : 'bg-rose-500/15 text-rose-900';
+                    const ldrText = po.status === 'CLOSED' ? 'APPROVED' : po.status === 'WAIT_LEADER_CHECK' ? 'WAIT CHECK' : '-';
+                    const kbnDone = Number(it.scanned_kanban) >= Number(it.total_kanban);
+                    const kbnActualColor = kbnDone ? 'text-emerald-700' : 'text-rose-600';
+                    return `
+                        <tr class="hover:bg-white/50">
+                            <td class="p-3">${po.delivery_date}</td>
+                            <td class="p-3 font-sans">${forwarderBadgeHtml(it.forwarder || po.forwarder, it.receiving_area || po.receiving_area)}</td>
+                            <td class="p-3 font-bold">${po.po_no}</td>
+                            <td class="p-3 font-sans"><strong class="font-mono-code text-cyan-950">${it.part_no}</strong><div class="text-[10px] text-slate-600">${it.part_name}</div></td>
+                            <td class="p-3 text-center">${it.snp}</td>
+                            <td class="p-3 text-center">${it.qty_order}</td>
+                            <td class="p-3 text-center font-bold"><span class="${kbnActualColor}">${it.scanned_kanban}</span> / ${it.total_kanban}</td>
+                            <td class="p-3 text-center font-sans"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${stColor}">${po.status}</span></td>
+                            <td class="p-3 text-center font-sans font-bold text-xs">${ldrText}</td>
+                        </tr>
+                    `;
+                })).join('');
+            }
+
+            renderReportCharts(filteredGroups, prepQty, remQty);
+        }
+
+        function renderReportCharts(groups, prepQty, remQty) {
+            const barCtx = document.getElementById('opBarChart')?.getContext('2d');
+            if (barCtx) {
+                if (STATE.charts.bar) STATE.charts.bar.destroy();
+                const allItems = groups.flatMap(g => g.items);
+                const targetKbn = allItems.reduce((s, r) => s + (Number(r.total_kanban) || 0), 0);
+                const actualKbn = allItems.reduce((s, r) => s + (Number(r.scanned_kanban) || 0), 0);
+                document.getElementById('opChartBadge').textContent = `${actualKbn} / ${targetKbn} Kbn`;
+
+                const validPo = new Set(groups.map(g => g.po_no));
+                const counts = {};
+                STATE.scanLogs.forEach(l => {
+                    if (validPo.has(String(l.po_no).toUpperCase()) && String(l.status_match).includes('MATCH')) {
+                        const nik = l.operator_nik || 'OPERATOR';
+                        counts[nik] = (counts[nik] || 0) + 1;
+                    }
+                });
+                const entries = Object.entries(counts);
+                STATE.charts.bar = new Chart(barCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: entries.length ? entries.map(e => e[0]) : ['Belum Ada Scan'],
+                        datasets: [{
+                            data: entries.length ? entries.map(e => e[1]) : [0],
+                            backgroundColor: '#2C4359',
+                            borderRadius: 8,
+                            maxBarThickness: 44
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+            }
+
+            const dCtx = document.getElementById('qtyDoughnutChart')?.getContext('2d');
+            if (dCtx) {
+                if (STATE.charts.doughnut) STATE.charts.doughnut.destroy();
+                STATE.charts.doughnut = new Chart(dCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Prepared', 'Outstanding'],
+                        datasets: [{
+                            data: prepQty + remQty > 0 ? [prepQty, remQty] : [0, 1],
+                            backgroundColor: ['#0F766E', '#E11D48']
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
+                });
+            }
+        }
+
+        function setReportToday() {
+            const t = todayIso();
+            document.getElementById('repStartDate').value = t;
+            document.getElementById('repEndDate').value = t;
+            renderReportDashboard();
+        }
+
+        function setReportTomorrow() {
+            const tm = shiftIso(todayIso(), 1);
+            document.getElementById('repStartDate').value = tm;
+            document.getElementById('repEndDate').value = tm;
+            renderReportDashboard();
+        }
+
+        function shiftReportDate(days) {
+            const cur = document.getElementById('repStartDate')?.value || todayIso();
+            const next = shiftIso(cur, days);
+            document.getElementById('repStartDate').value = next;
+            document.getElementById('repEndDate').value = next;
+            renderReportDashboard();
+        }
+
+        function resetReportFilters() {
+            document.getElementById('repStartDate').value = '';
+            document.getElementById('repEndDate').value = '';
+            document.getElementById('repForwarder').value = 'ALL';
+            document.getElementById('repStatus').value = 'ALL';
+            renderReportDashboard();
+        }
+
+        function toggleQuickForwarder(fwd) {
+            const sel = document.getElementById('repForwarder');
+            sel.value = sel.value === fwd ? 'ALL' : fwd;
+            renderReportDashboard();
+        }
+
+        function exportReportExcel() {
+            const { filteredGroups } = getFilteredPoGroups();
+            const rows = [];
+            filteredGroups.forEach((po, idx) => {
+                po.items.forEach(it => {
+                    rows.push({
+                        No: idx + 1,
+                        Tanggal_Delivery: po.delivery_date,
+                        Forwarder: it.forwarder || po.forwarder,
+                        Receiving_Area: it.receiving_area || po.receiving_area,
+                        PO_No: po.po_no,
+                        Part_No: it.part_no,
+                        Part_Name: it.part_name,
+                        SNP: it.snp,
+                        Qty_Order: it.qty_order,
+                        Kanban_Scanned: it.scanned_kanban,
+                        Total_Kanban: it.total_kanban,
+                        Status_PO: po.status,
+                        Leader_Check: po.leader_check
+                    });
+                });
+            });
+            if (!rows.length) {
+                showToast('Kosong', 'Tidak ada data untuk diekspor.', 'error');
+                return;
+            }
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Report_Prepare');
+            XLSX.writeFile(wb, `MMKI_Prepare_Report_${todayIso()}.xlsx`);
+            showToast('Berhasil', 'File Excel berhasil diunduh.', 'success');
+        }
+
+        // =====================================================================
+        // OPERATOR POKA-YOKE ENGINE
+        // =====================================================================
+        function resetOperatorStation() {
+            STATE.opSession = { poOpen: false, poNo: '', step: 'SCAN_PO', pendingPartNo: '', pendingInvPrefix: '', pendingOrderRow: null };
+            document.getElementById('opRecehGuide')?.classList.add('hidden');
+            renderOperatorStation();
+        }
+
+        function renderOperatorStation() {
+            const s = STATE.opSession;
+            const badge = document.getElementById('opStepBadge');
+            const title = document.getElementById('opGateTitle');
+            const desc = document.getElementById('opGateDesc');
+            const hint = document.getElementById('opScanHint');
+            const activeCard = document.getElementById('opActivePoCard');
+
+            if (!s.poOpen) {
+                badge.textContent = 'STEP 1: SCAN PO';
+                title.textContent = 'Scan Barcode Nomor PO';
+                desc.textContent = 'Scan nomor PO untuk membuka kuota dan daftar part.';
+                hint.textContent = 'READY • SCAN NO. PO';
+                activeCard.classList.add('hidden');
+                return;
+            }
+
+            const poRows = STATE.orders.filter(r => r.po_no === s.poNo);
+            const firstRow = poRows[0] || {};
+            const totalKbn = poRows.reduce((sum, r) => sum + (Number(r.total_kanban) || 0), 0);
+            const doneKbn = poRows.reduce((sum, r) => sum + (Number(r.scanned_kanban) || 0), 0);
+
+            activeCard.classList.remove('hidden');
+            document.getElementById('opPoNoLabel').textContent = s.poNo;
+            document.getElementById('opPoFwdBadge').innerHTML = forwarderBadgeHtml(firstRow.forwarder, firstRow.receiving_area);
+            document.getElementById('opPoProgressBadge').textContent = `${doneKbn} / ${totalKbn} Kbn`;
+
+            if (s.step === 'SCAN_KANBAN') {
+                badge.textContent = 'STEP 2: SCAN KANBAN';
+                title.textContent = 'Scan Barcode Part No pada Kanban';
+                desc.textContent = `PO ${s.poNo} aktif — scan kartu Kanban part yang disiapkan.`;
+                hint.textContent = 'SCAN BARCODE KANBAN';
+            } else if (s.step === 'SCAN_INTERNAL') {
+                badge.textContent = 'STEP 3: SCAN QR BOX';
+                title.textContent = `Scan QR Label Box (${s.pendingInvPrefix})`;
+                desc.textContent = `Cocokkan label box untuk Part ${s.pendingPartNo} (Prefix + 11 karakter).`;
+                hint.textContent = `SCAN QR • ${s.pendingInvPrefix}`;
+            }
+
+            document.getElementById('opPoItemsList').innerHTML = poRows.map(r => {
+                const done = Number(r.scanned_kanban) >= Number(r.total_kanban);
+                return `
+                    <div class="p-3 rounded-2xl bg-white/75 flex items-center justify-between text-xs font-mono-code">
+                        <div>
+                            <strong class="text-slate-900">${r.part_no}</strong>
+                            <div class="text-[10px] font-sans text-slate-600">${r.part_name} (SNP: ${r.snp})</div>
+                        </div>
+                        <span class="font-bold ${done ? 'text-teal-800' : 'text-slate-800'}">${r.scanned_kanban} / ${r.total_kanban}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleOperatorScanSubmit(e) {
+            e.preventDefault();
+            const inp = document.getElementById('opBarcodeInput');
+            const code = inp.value.trim().toUpperCase();
+            inp.value = '';
+            if (!code) return;
+            processOperatorBarcode(code);
+            inp.focus();
+        }
+
+        async function processOperatorBarcode(code) {
+            const s = STATE.opSession;
+            const fb = document.getElementById('opFeedbackBox');
+
+            if (!s.poOpen) {
+                const groups = groupOrdersByPo(STATE.orders);
+                const po = groups.find(g => g.po_no === code);
+                if (!po) {
+                    speakId('Nomor PO tidak ditemukan');
+                    showToast('PO Tidak Ada', `PO "${code}" tidak ditemukan.`, 'error');
+                    fb.textContent = `PO "${code}" tidak ditemukan.`;
+                    return;
+                }
+                if (po.status === 'CLOSED' || po.status === 'WAIT_LEADER_CHECK') {
+                    speakId('PO ini sudah selesai disiapkan');
+                    showToast('PO Selesai', `PO ${po.po_no} berstatus ${po.status}.`, 'error');
+                    return;
+                }
+                s.poOpen = true;
+                s.poNo = po.po_no;
+                s.step = 'SCAN_KANBAN';
+                s.pendingPartNo = '';
+                s.pendingInvPrefix = '';
+                s.pendingOrderRow = null;
+                po.items.forEach(it => { if (it.status === 'OPEN') it.status = 'IN_PROGRESS'; });
+                speakId(`Order terbuka. PO ${po.po_no}. Silakan scan Kanban.`);
+                fb.textContent = `PO ${po.po_no} [${po.forwarder}] aktif. Scan barcode Part No pada Kanban.`;
+                renderOperatorStation();
+                return;
+            }
+
+            if (s.step === 'SCAN_KANBAN') {
+                const row = STATE.orders.find(r => r.po_no === s.poNo && String(r.part_no).toUpperCase() === code);
+                if (!row) {
+                    speakId('Part tidak ada pada PO ini');
+                    showToast('Part Salah', `Part "${code}" bukan pesanan PO ${s.poNo}.`, 'error');
+                    fb.textContent = `REJECT: Part "${code}" tidak terdaftar di PO ${s.poNo}.`;
+                    return;
+                }
+                if (Number(row.scanned_kanban) >= Number(row.total_kanban)) {
+                    speakId('Kuota kanban part ini sudah penuh');
+                    showToast('Kuota Penuh', `Part ${row.part_no} sudah mencapai target kanban.`, 'error');
+                    return;
+                }
+                const master = STATE.masterParts.find(m => String(m.part_no).toUpperCase() === row.part_no.toUpperCase());
+                s.pendingPartNo = row.part_no;
+                s.pendingInvPrefix = master ? String(master.id_inventory || '').toUpperCase() : '';
+                s.pendingOrderRow = row;
+                s.step = 'SCAN_INTERNAL';
+
+                const rem = Number(row.qty_order) % Number(row.snp);
+                const guide = document.getElementById('opRecehGuide');
+                if (rem > 0) {
+                    const sr = STATE.stockReceh.find(x => String(x.part_no).toUpperCase() === row.part_no.toUpperCase());
+                    document.getElementById('opRecehNeedQty').textContent = `Receh: ${rem} Pcs`;
+                    document.getElementById('opRecehRak').textContent = sr ? sr.lokasi_rak : 'RAK-RECEH';
+                    document.getElementById('opRecehStock').textContent = sr ? `${sr.stock_qty} Pcs` : '0 Pcs';
+                    guide.classList.remove('hidden');
+                } else {
+                    guide.classList.add('hidden');
+                }
+
+                speakId('Kanban sesuai. Scan QR label box.');
+                fb.textContent = `Kanban ${row.part_no} OK. Scan QR Label Box (${s.pendingInvPrefix} + 11 karakter).`;
+                renderOperatorStation();
+                return;
+            }
+
+            if (s.step === 'SCAN_INTERNAL') {
+                const row = s.pendingOrderRow;
+                const prefix = s.pendingInvPrefix;
+                const validPrefix = prefix !== '' && code.startsWith(prefix);
+                const suffix = validPrefix ? code.substring(prefix.length) : '';
+
+                if (!validPrefix || suffix.length !== 11) {
+                    speakId('Label box ditolak');
+                    const reason = !validPrefix ? `Prefix harus ${prefix}` : `Bagian belakang harus 11 karakter (terbaca ${suffix.length})`;
+                    showToast('Poka-Yoke Reject', reason, 'error');
+                    fb.textContent = `REJECT: ${reason}.`;
+                    await writeScanLog({
+                        operator_nik: STATE.currentUser?.username || 'OP001',
+                        po_no: s.poNo,
+                        part_no: row.part_no,
+                        kanban_barcode: row.part_no,
+                        qr_label: code,
+                        status_match: 'REJECT (POKA-YOKE)',
+                        remark: reason,
+                        photo_url: ''
+                    });
+                    return;
+                }
+
+                const rem = Number(row.qty_order) % Number(row.snp);
+                if (suffix === 'PAKINGRECEH') {
+                    if (rem === 0) {
+                        speakId('Order kelipatan utuh, tidak perlu paking receh');
+                        showToast('Bukan Receh', `Part ${row.part_no} tidak memiliki sisa receh.`, 'error');
+                        return;
+                    }
+                    openRecehEvidenceModal(row, code, rem);
+                    return;
+                }
+
+                await commitOperatorMatch(row, code, false, Number(row.snp), '');
+            }
+        }
+
+        function openRecehEvidenceModal(row, qrLabel, expectedQty) {
+            pendingPhotoDataUrl = null;
+            openModal(`
+                <form onsubmit="submitRecehEvidence(event, ${row.id}, '${qrLabel}', ${expectedQty})" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">Verifikasi Box Receh (${row.part_no})</h3>
+                    <p class="text-slate-600">Ambil foto eviden fisik dan masukkan qty aktual box receh.</p>
+                    <div onclick="document.getElementById('recehPhotoFileInput').click()" class="cursor-pointer border-2 border-dashed border-amber-600/50 rounded-2xl p-3.5 text-center bg-white/70">
+                        <span id="recehPhotoStatus" class="font-bold text-slate-900 block">Ketuk untuk Ambil / Pilih Foto Eviden</span>
+                    </div>
+                    <img id="recehPhotoPreview" class="hidden max-h-36 mx-auto rounded-xl border border-white">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Qty Aktual Fisik (Pcs)</label>
+                        <input type="number" id="recehActualQtyInput" required min="1" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2 font-mono-code font-bold text-slate-900">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-extrabold tactile-btn">Simpan &amp; Verifikasi Receh</button>
+                </form>
+            `);
+        }
+
+        function onRecehPhotoSelected(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.min(img.width, 800);
+                    canvas.height = img.height * (canvas.width / img.width);
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    pendingPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+                    const prev = document.getElementById('recehPhotoPreview');
+                    if (prev) {
+                        prev.src = pendingPhotoDataUrl;
+                        prev.classList.remove('hidden');
+                    }
+                    const st = document.getElementById('recehPhotoStatus');
+                    if (st) st.textContent = 'Foto Eviden Siap';
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function uploadPhotoToSupabaseStorage(dataUrl, poNo, partNo) {
+            if (IS_PREVIEW || !sbClient || !dataUrl) return '';
+            const res = await fetch(dataUrl);
+            const blob = await res.blob();
+            const path = `${poNo}/${partNo}_${Date.now()}.jpg`;
+            const { error } = await sbClient.storage.from('eviden-receh').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+            if (error) throw error;
+            const { data } = sbClient.storage.from('eviden-receh').getPublicUrl(path);
+            return data?.publicUrl || '';
+        }
+
+        async function submitRecehEvidence(e, rowId, qrLabel, expectedQty) {
+            e.preventDefault();
+            const actualQty = parseInt(document.getElementById('recehActualQtyInput').value, 10);
+            if (!pendingPhotoDataUrl) {
+                showToast('Foto Wajib', 'Ambil foto eviden box receh terlebih dahulu.', 'error');
+                return;
+            }
+            if (actualQty !== expectedQty) {
+                speakId('Kuantiti receh tidak sesuai');
+                showToast('Qty Salah', `Input ${actualQty} pcs tidak cocok dengan sisa receh ${expectedQty} pcs.`, 'error');
+                return;
+            }
+            const row = STATE.orders.find(r => r.id === rowId);
+            if (!row) return;
+
+            let photoUrl = '';
+            if (!IS_PREVIEW && sbClient) {
+                try {
+                    photoUrl = await uploadPhotoToSupabaseStorage(pendingPhotoDataUrl, row.po_no, row.part_no);
+                } catch (err) {
+                    showToast('Upload Gagal', err.message || String(err), 'error');
+                    return;
+                }
+            }
+            pendingPhotoDataUrl = null;
+            closeAppModal();
+            await commitOperatorMatch(row, qrLabel, true, actualQty, photoUrl);
+        }
+
+        async function commitOperatorMatch(row, qrLabel, isReceh, qtyVer, photoUrl) {
+            const nextScanned = Number(row.scanned_kanban) + 1;
+            const itemDone = nextScanned >= Number(row.total_kanban);
+            row.scanned_kanban = nextScanned;
+            row.status = itemDone ? 'COMPLETED' : 'IN_PROGRESS';
+
+            const poRows = STATE.orders.filter(r => r.po_no === row.po_no);
+            const allPoDone = poRows.every(r => Number(r.scanned_kanban) >= Number(r.total_kanban));
+            if (allPoDone) {
+                poRows.forEach(r => { r.status = 'WAIT_LEADER_CHECK'; });
+            }
+
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('orders').update({
+                    scanned_kanban: row.scanned_kanban,
+                    status: row.status
+                }).eq('id', row.id);
+
+                if (allPoDone) {
+                    await sbClient.from('orders').update({ status: 'WAIT_LEADER_CHECK' }).eq('po_no', row.po_no);
+                }
+
+                if (isReceh && qtyVer > 0) {
+                    const sr = STATE.stockReceh.find(x => String(x.part_no).toUpperCase() === row.part_no.toUpperCase());
+                    if (sr) {
+                        const newStock = Math.max(0, Number(sr.stock_qty) - qtyVer);
+                        sr.stock_qty = newStock;
+                        await sbClient.from('stock_receh').update({ stock_qty: newStock, last_update: new Date().toISOString() }).eq('id', sr.id);
+                    }
+                    await sbClient.from('mutasi_receh').insert({
+                        part_no: row.part_no,
+                        mutation_type: 'OUT (PREPARE)',
+                        qty: qtyVer,
+                        po_ref: row.po_no,
+                        pic: STATE.currentUser?.username || 'OP001',
+                        note: `Prepare PO ${row.po_no}`,
+                        photo_url: photoUrl
+                    });
+                }
+            } else if (isReceh && qtyVer > 0) {
+                const sr = STATE.stockReceh.find(x => String(x.part_no).toUpperCase() === row.part_no.toUpperCase());
+                if (sr) sr.stock_qty = Math.max(0, Number(sr.stock_qty) - qtyVer);
+                STATE.mutasiReceh.unshift({
+                    id: Date.now(),
+                    created_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                    part_no: row.part_no,
+                    mutation_type: 'OUT (PREPARE)',
+                    qty: qtyVer,
+                    po_ref: row.po_no,
+                    pic: STATE.currentUser?.username || 'OP001',
+                    note: `Prepare PO ${row.po_no}`,
+                    photo_url: photoUrl
+                });
+            }
+
+            await writeScanLog({
+                operator_nik: STATE.currentUser?.username || 'OP001',
+                po_no: row.po_no,
+                part_no: row.part_no,
+                kanban_barcode: row.part_no,
+                qr_label: qrLabel,
+                status_match: 'MATCH (+1 COUNT)',
+                remark: isReceh ? `MATCH RECEH (${qtyVer} pcs)` : `MATCH FULL (${qtyVer} pcs)`,
+                photo_url: photoUrl
+            });
+
+            document.getElementById('opRecehGuide')?.classList.add('hidden');
+            if (allPoDone) {
+                speakId(`PO ${row.po_no} selesai disiapkan. Menunggu verifikasi leader.`);
+                showToast('WAIT LEADER CHECK', `PO ${row.po_no} siap dicek Leader.`, 'success');
+                resetOperatorStation();
+            } else {
+                speakId('Sesuai');
+                showToast('MATCH +1', `${row.part_no} (${row.scanned_kanban}/${row.total_kanban} Kbn)`, 'success');
+                STATE.opSession.step = 'SCAN_KANBAN';
+                STATE.opSession.pendingPartNo = '';
+                STATE.opSession.pendingInvPrefix = '';
+                STATE.opSession.pendingOrderRow = null;
+                renderOperatorStation();
+            }
+        }
+
+        async function writeScanLog(payload) {
+            const record = {
+                id: Date.now(),
+                created_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                ...payload
+            };
+            STATE.scanLogs.unshift(record);
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('scan_logs').insert(payload).catch(() => {});
+            }
+        }
+
+        // =====================================================================
+        // LEADER DOUBLE CHECK ENGINE (23-DIGIT + FREEZE TIMER)
+        // =====================================================================
+        function clearLeaderFreeze() {
+            clearInterval(freezeIntervalId);
+            clearInterval(freezeBeepId);
+            STATE.ldrSession.frozen = false;
+            document.getElementById('ldrRecehAlert')?.classList.add('hidden');
+            const btn = document.getElementById('ldrSubmitBtn');
+            if (btn) btn.textContent = 'CEK';
+        }
+
+        function resetLeaderStation() {
+            clearLeaderFreeze();
+            STATE.ldrSession = { poOpen: false, poNo: '', frozen: false, progress: [], scanned23: [], scannedSummary: [] };
+            renderLeaderStation();
+        }
+
+        function parse23DigitKanban(code) {
+            const clean = String(code || '').trim().replace(/[^0-9A-Z]/gi, '').toUpperCase();
+            if (clean.length === 23 && /^\d{23}$/.test(clean)) {
+                return {
+                    valid: true,
+                    raw: clean,
+                    poNo: clean.substring(0, 10),
+                    itemLine: clean.substring(10, 15),
+                    seqStr: clean.substring(15, 18),
+                    qtyNum: parseInt(clean.substring(18, 23), 10)
+                };
+            }
+            return { valid: false, raw: clean };
+        }
+
+        function openLeaderPo(poNo) {
+            clearLeaderFreeze();
+            const groups = groupOrdersByPo(STATE.orders);
+            const po = groups.find(g => g.po_no === poNo);
+            if (!po) return;
+            if (po.status !== 'WAIT_LEADER_CHECK') {
+                showToast('Belum Siap', `PO ${poNo} berstatus ${po.status}.`, 'error');
+                return;
+            }
+            STATE.ldrSession.poOpen = true;
+            STATE.ldrSession.poNo = po.po_no;
+            STATE.ldrSession.scanned23 = [];
+            STATE.ldrSession.scannedSummary = [];
+            STATE.ldrSession.progress = po.items.map(it => {
+                const q = Number(it.qty_order) || 0;
+                const snp = Number(it.snp) || 1;
+                const rem = q % snp;
+                return {
+                    partNo: it.part_no,
+                    partName: it.part_name,
+                    snp,
+                    qtyOrder: q,
+                    remQty: rem,
+                    hasReceh: rem > 0,
+                    itemLine: String(it.item_line || '').trim(),
+                    totalKanban: Number(it.total_kanban) || Math.ceil(q / snp),
+                    checked: 0
+                };
+            });
+            speakId(`Verifikasi PO ${po.po_no} dibuka.`);
+            renderLeaderStation();
+        }
+
+        function handleLeaderScanSubmit(e) {
+            e.preventDefault();
+            const inp = document.getElementById('ldrBarcodeInput');
+            const code = inp.value.trim().toUpperCase();
+            inp.value = '';
+            if (!code) return;
+
+            if (STATE.ldrSession.frozen) {
+                speakId('Ditolak! Pastikan box yang tadi sudah di cek!');
+                showToast('DITOLAK', `Pastikan box yang tadi sudah dicek! Sisa freeze ${freezeLeft} detik.`, 'error');
+                inp.focus();
+                return;
+            }
+            processLeaderBarcode(code);
+            inp.focus();
+        }
+
+        async function processLeaderBarcode(code) {
+            const ls = STATE.ldrSession;
+            const parsed = parse23DigitKanban(code);
+            const fb = document.getElementById('ldrFeedbackBox');
+
+            if (!ls.poOpen) {
+                const targetPoNo = parsed.valid ? parsed.poNo : code;
+                const groups = groupOrdersByPo(STATE.orders);
+                const po = groups.find(g => g.po_no === targetPoNo);
+                if (!po) {
+                    speakId('PO tidak ditemukan');
+                    showToast('Tidak Ada', `PO "${targetPoNo}" tidak ditemukan.`, 'error');
+                    return;
+                }
+                if (po.status !== 'WAIT_LEADER_CHECK') {
+                    speakId('PO belum siap dicek leader');
+                    showToast('Status PO', `PO ${po.po_no} berstatus ${po.status}.`, 'error');
+                    return;
+                }
+                openLeaderPo(po.po_no);
+                if (parsed.valid) await processLeaderBarcode(code);
+                return;
+            }
+
+            if (!parsed.valid) {
+                speakId('Salah barcode. Scan label kanban customer 23 digit.');
+                showToast('Format Salah', 'Wajib scan barcode Kanban Customer 23 digit.', 'error');
+                return;
+            }
+            if (parsed.poNo !== ls.poNo) {
+                speakId(`Selesaikan PO ${ls.poNo} terlebih dahulu`);
+                showToast('PO Berbeda', `Label milik PO ${parsed.poNo}, selesaikan PO ${ls.poNo} dulu.`, 'error');
+                return;
+            }
+            if (ls.scanned23.includes(parsed.raw)) {
+                speakId('Label sudah pernah discan');
+                showToast('Duplikat', `Label sequence ${parsed.seqStr} sudah discan.`, 'error');
+                return;
+            }
+
+            let idx = ls.progress.findIndex(p => p.itemLine && p.itemLine === parsed.itemLine);
+            if (idx === -1) {
+                idx = ls.progress.findIndex(p => !p.itemLine && p.checked < p.totalKanban && (parsed.qtyNum === p.snp || (p.hasReceh && parsed.qtyNum === p.remQty)));
+                if (idx !== -1) ls.progress[idx].itemLine = parsed.itemLine;
+            }
+            if (idx === -1) {
+                speakId('Item line tidak cocok');
+                showToast('Line Salah', `Line ${parsed.itemLine} tidak ada di PO ${ls.poNo}.`, 'error');
+                return;
+            }
+
+            const item = ls.progress[idx];
+            if (item.checked >= item.totalKanban) {
+                speakId('Kanban part ini sudah penuh');
+                showToast('Penuh', `Part ${item.partNo} sudah ${item.checked}/${item.totalKanban}.`, 'error');
+                return;
+            }
+
+            const isReceh = parsed.qtyNum < item.snp;
+            const expectedQty = isReceh ? item.remQty : item.snp;
+            if (parsed.qtyNum !== expectedQty) {
+                speakId('Kuantiti label tidak sesuai');
+                showToast('Qty Mismatch', `Label ${parsed.qtyNum} pcs, seharusnya ${expectedQty} pcs.`, 'error');
+                return;
+            }
+
+            item.checked += 1;
+            ls.scanned23.push(parsed.raw);
+            ls.scannedSummary.push(`${item.partNo}[S:${parsed.seqStr}|Q:${parsed.qtyNum}]`);
+            fb.textContent = `OK: ${item.partNo} Seq ${parsed.seqStr} (${parsed.qtyNum} pcs).`;
+
+            const allDone = ls.progress.every(p => p.checked >= p.totalKanban);
+            const sec = STATE.freezeSec;
+
+            if (isReceh && sec > 0) {
+                ls.frozen = true;
+                freezeLeft = sec;
+                document.getElementById('ldrRecehAlert').classList.remove('hidden');
+                document.getElementById('ldrRecehAlertMsg').textContent = `Cek fisik isi box ${item.partNo} (${parsed.qtyNum} pcs) selama ${sec} detik.`;
+                document.getElementById('ldrFreezeCounter').textContent = `${freezeLeft}s`;
+                speakId('Cek part dulu!');
+
+                freezeBeepId = setInterval(() => {
+                    if (ls.frozen) speakId('Cek part dulu!');
+                }, 2500);
+
+                freezeIntervalId = setInterval(async () => {
+                    freezeLeft -= 1;
+                    document.getElementById('ldrFreezeCounter').textContent = `${Math.max(0, freezeLeft)}s`;
+                    if (freezeLeft <= 0) {
+                        clearLeaderFreeze();
+                        if (allDone) await finalizeLeaderPo(ls.poNo, ls.scannedSummary);
+                        else renderLeaderStation();
+                    }
+                }, 1000);
+                renderLeaderStation();
+                return;
+            }
+
+            if (allDone) {
+                await finalizeLeaderPo(ls.poNo, ls.scannedSummary);
+            } else {
+                speakId('Sesuai');
+                renderLeaderStation();
+            }
+        }
+
+        async function finalizeLeaderPo(poNo, summaryList) {
+            const stamp = new Date().toISOString().substring(0, 16).replace('T', ' ');
+            const ldrNik = STATE.currentUser?.username || 'LDR001';
+            const approvalText = `APPROVED by ${ldrNik} (${stamp})`;
+
+            STATE.orders.forEach(r => {
+                if (r.po_no === poNo) {
+                    r.status = 'CLOSED';
+                    r.leader_check = approvalText;
+                }
+            });
+
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('orders').update({ status: 'CLOSED', leader_check: approvalText }).eq('po_no', poNo);
+            }
+
+            await writeScanLog({
+                operator_nik: ldrNik,
+                po_no: poNo,
+                part_no: summaryList.join(', '),
+                kanban_barcode: 'LEADER KANBAN SCAN',
+                qr_label: 'PALLET APPROVED',
+                status_match: 'LEADER DOUBLE CHECK CLOSED',
+                remark: `Verified ${summaryList.length} Kanban by ${ldrNik}`,
+                photo_url: ''
+            });
+
+            speakId(`PO ${poNo} resmi disetujui leader dan closed.`);
+            showToast('PO CLOSED', `PO ${poNo} lolos Double Check Leader.`, 'success');
+            resetLeaderStation();
+        }
+
+        function renderLeaderStation() {
+            const ls = STATE.ldrSession;
+            const activeCard = document.getElementById('ldrActivePoCard');
+            const queueEl = document.getElementById('ldrQueueList');
+
+            if (!ls.poOpen) {
+                activeCard.classList.add('hidden');
+                document.getElementById('ldrGateTitle').textContent = 'Scan KANBAN CUSTOMER (23 Digit) atau Pilih PO';
+            } else {
+                activeCard.classList.remove('hidden');
+                const tot = ls.progress.reduce((s, p) => s + p.totalKanban, 0);
+                const chk = ls.progress.reduce((s, p) => s + p.checked, 0);
+                document.getElementById('ldrGateTitle').textContent = `Verifikasi PO ${ls.poNo}`;
+                document.getElementById('ldrActivePoLabel').textContent = ls.poNo;
+                document.getElementById('ldrActiveProgress').textContent = `${chk} / ${tot} Kbn`;
+                document.getElementById('ldrItemsProgressList').innerHTML = ls.progress.map(p => `
+                    <div class="p-2.5 rounded-2xl bg-white/75 flex items-center justify-between text-xs font-mono-code">
+                        <div>
+                            <strong>${p.partNo}</strong>
+                            ${p.hasReceh ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-600 text-white text-[9px] font-sans font-bold">RECEH ${p.remQty}</span>` : ''}
+                        </div>
+                        <span class="font-bold">${p.checked} / ${p.totalKanban}</span>
+                    </div>
+                `).join('');
+            }
+
+            const waitPos = groupOrdersByPo(STATE.orders).filter(g => g.status === 'WAIT_LEADER_CHECK');
+            if (!waitPos.length) {
+                queueEl.innerHTML = `<div class="p-4 text-center text-xs text-slate-600">Tidak ada PO berstatus WAIT_LEADER_CHECK.</div>`;
+            } else {
+                queueEl.innerHTML = waitPos.map(p => `
+                    <div class="p-3 rounded-2xl bg-white/75 flex items-center justify-between text-xs">
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <strong class="font-mono-code text-slate-900">${p.po_no}</strong>
+                                ${forwarderBadgeHtml(p.forwarder, p.receiving_area)}
+                            </div>
+                            <span class="text-[11px] text-slate-600">Tgl: ${p.delivery_date} • ${p.items.length} Part</span>
+                        </div>
+                        <button type="button" onclick="openLeaderPo('${p.po_no}')" class="px-3 py-1.5 rounded-xl bg-amber-700 text-white font-bold tactile-btn">Pilih</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // =====================================================================
+        // ADMIN CRUD, EXCEL IMPORT/EXPORT & SETTINGS
+        // =====================================================================
+        function switchAdminTab(tab) {
+            STATE.adminTab = tab;
+            document.querySelectorAll('.admin-tab-panel').forEach(el => el.classList.add('hidden'));
+            const cap = tab.charAt(0).toUpperCase() + tab.slice(1);
+            document.getElementById(`adminTab${cap}`)?.classList.remove('hidden');
+
+            document.querySelectorAll('.admin-nav-btn').forEach(btn => {
+                const active = btn.dataset.adminTab === tab;
+                if (btn.closest('aside')) {
+                    btn.classList.toggle('bg-white/15', active);
+                    btn.classList.toggle('text-white', active);
+                    btn.classList.toggle('text-slate-200', !active);
+                } else {
+                    btn.classList.toggle('bg-[#2C4359]', active);
+                    btn.classList.toggle('text-white', active);
+                    btn.classList.toggle('bg-white/80', !active);
+                    btn.classList.toggle('text-slate-800', !active);
+                }
+            });
+
+            if (tab === 'dashboard') renderAdminDashboard();
+            else if (tab === 'master') renderMasterTable();
+            else if (tab === 'order') renderAdminOrderTable();
+            else if (tab === 'receh') renderAdminReceh();
+            else if (tab === 'roster') renderAdminRoster();
+            else if (tab === 'users') renderAdminUsers();
+            else if (tab === 'history') renderHistoryTable();
+            else if (tab === 'settings') document.getElementById('cfgFreezeSecInput').value = STATE.freezeSec;
+            lucide.createIcons();
+        }
+
+        function renderAdminDashboard() {
+            const groups = groupOrdersByPo(STATE.orders);
+            document.getElementById('admStatPo').textContent = groups.length;
+            document.getElementById('admStatClosed').textContent = groups.filter(g => g.status === 'CLOSED').length;
+            document.getElementById('admStatWait').textContent = groups.filter(g => g.status === 'WAIT_LEADER_CHECK').length;
+            document.getElementById('admStatMaster').textContent = STATE.masterParts.length;
+
+            const feed = document.getElementById('admLiveFeedBody');
+            if (!STATE.scanLogs.length) {
+                feed.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-600 font-sans">Belum ada riwayat scan.</td></tr>`;
+                return;
+            }
+            feed.innerHTML = STATE.scanLogs.slice(0, 15).map(l => `
+                <tr class="hover:bg-white/50">
+                    <td class="p-2.5">${String(l.created_at || '').replace('T', ' ').substring(0, 19)}</td>
+                    <td class="p-2.5 font-bold">${l.operator_nik}</td>
+                    <td class="p-2.5">${l.po_no}</td>
+                    <td class="p-2.5">${l.part_no}</td>
+                    <td class="p-2.5">${l.qr_label}</td>
+                    <td class="p-2.5 text-center font-sans font-bold">${l.status_match}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderMasterTable() {
+            const q = (document.getElementById('admSearchMaster')?.value || '').trim().toUpperCase();
+            const list = STATE.masterParts.filter(m => !q || m.part_no.toUpperCase().includes(q) || m.id_inventory.toUpperCase().includes(q));
+            const tbody = document.getElementById('admMasterTableBody');
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-5 text-center text-slate-600 font-sans">Belum ada data Master Part.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map(m => `
+                <tr class="hover:bg-white/50">
+                    <td class="p-3 font-bold">${m.id_inventory}</td>
+                    <td class="p-3 font-bold text-cyan-950">${m.part_no}</td>
+                    <td class="p-3 font-sans">${m.part_name}</td>
+                    <td class="p-3 text-center">${m.snp}</td>
+                    <td class="p-3 text-right space-x-1">
+                        <button type="button" onclick="openMasterFormModal('${m.part_no}')" class="px-2 py-1 rounded-lg bg-white text-slate-800 font-sans font-bold">Edit</button>
+                        <button type="button" onclick="deleteMasterPart(${m.id}, '${m.part_no}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-sans font-bold">Hapus</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openMasterFormModal(partNo = '') {
+            const existing = STATE.masterParts.find(m => m.part_no === partNo);
+            openModal(`
+                <form onsubmit="saveMasterPartForm(event, ${existing ? existing.id : 'null'})" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">${existing ? 'Edit Master Part' : 'Tambah Master Part'}</h3>
+                    <div>
+                        <label class="block font-bold mb-1">ID Inventory (Prefix Label Box)</label>
+                        <input type="text" id="mfInv" required value="${existing ? existing.id_inventory : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Part No</label>
+                        <input type="text" id="mfPartNo" required ${existing ? 'readonly' : ''} value="${existing ? existing.part_no : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Part Name</label>
+                        <input type="text" id="mfPartName" required value="${existing ? existing.part_name : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">SNP (Qty/Box)</label>
+                        <input type="number" id="mfSnp" required min="1" value="${existing ? existing.snp : 1}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Part</button>
+                </form>
+            `);
+        }
+
+        async function saveMasterPartForm(e, existingId) {
+            e.preventDefault();
+            const payload = {
+                id_inventory: document.getElementById('mfInv').value.trim().toUpperCase(),
+                part_no: document.getElementById('mfPartNo').value.trim().toUpperCase(),
+                part_name: document.getElementById('mfPartName').value.trim().toUpperCase(),
+                snp: parseInt(document.getElementById('mfSnp').value, 10) || 1
+            };
+            if (!IS_PREVIEW && sbClient) {
+                if (existingId) await sbClient.from('master_parts').update(payload).eq('id', existingId);
+                else await sbClient.from('master_parts').upsert(payload, { onConflict: 'part_no' });
+                await syncAllData(false);
+            } else {
+                const idx = STATE.masterParts.findIndex(m => m.part_no === payload.part_no);
+                if (idx >= 0) STATE.masterParts[idx] = { ...STATE.masterParts[idx], ...payload };
+                else STATE.masterParts.push({ id: Date.now(), ...payload });
+            }
+            closeAppModal();
+            renderMasterTable();
+            showToast('Tersimpan', `Master part ${payload.part_no} diperbarui.`, 'success');
+        }
+
+        async function deleteMasterPart(id, partNo) {
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('master_parts').delete().eq('id', id);
+                await syncAllData(false);
+            } else {
+                STATE.masterParts = STATE.masterParts.filter(m => m.part_no !== partNo);
+            }
+            renderMasterTable();
+            showToast('Dihapus', `Part ${partNo} dihapus.`);
+        }
+
+        function downloadMasterTemplate() {
+            const ws = XLSX.utils.json_to_sheet([{ ID_Inventory: '501096', Part_No: '1375A924', Part_Name: 'TANK ASSY, CONDENSER', SNP: 12 }]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Master_Part');
+            XLSX.writeFile(wb, 'Template_Master_Part.xlsx');
+        }
+
+        function onImportMasterFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                const items = rows.map(r => {
+                    const keys = Object.keys(r);
+                    const inv = String(r[keys.find(k => k.toLowerCase().includes('inv'))] || '').trim().toUpperCase();
+                    const pNo = String(r[keys.find(k => k.toLowerCase().includes('part_no') || k.toLowerCase() === 'part no')] || '').trim().toUpperCase();
+                    const pName = String(r[keys.find(k => k.toLowerCase().includes('name'))] || pNo).trim().toUpperCase();
+                    const snp = parseInt(r[keys.find(k => k.toLowerCase().includes('snp'))], 10) || 1;
+                    return inv && pNo ? { id_inventory: inv, part_no: pNo, part_name: pName, snp } : null;
+                }).filter(Boolean);
+
+                if (!items.length) {
+                    showToast('Kosong', 'Tidak ada baris valid.', 'error');
+                    return;
+                }
+                if (!IS_PREVIEW && sbClient) {
+                    await sbClient.from('master_parts').upsert(items, { onConflict: 'part_no' });
+                    await syncAllData(false);
+                } else {
+                    items.forEach(it => {
+                        const idx = STATE.masterParts.findIndex(m => m.part_no === it.part_no);
+                        if (idx >= 0) STATE.masterParts[idx] = { ...STATE.masterParts[idx], ...it };
+                        else STATE.masterParts.push({ id: Date.now() + Math.random(), ...it });
+                    });
+                }
+                renderMasterTable();
+                showToast('Import Selesai', `${items.length} Master Part diimpor.`, 'success');
+            };
+            reader.readAsArrayBuffer(file);
+            e.target.value = '';
+        }
+
+        function renderAdminOrderTable() {
+            const q = (document.getElementById('admSearchOrder')?.value || '').trim().toUpperCase();
+            const fwd = document.getElementById('admFilterFwd')?.value || 'ALL';
+            const list = STATE.orders.filter(r => {
+                if (fwd !== 'ALL' && r.forwarder !== fwd) return false;
+                if (!q) return true;
+                return r.po_no.includes(q) || r.part_no.includes(q) || (r.receiving_area || '').includes(q);
+            });
+            const tbody = document.getElementById('admOrderTableBody');
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="9" class="p-5 text-center text-slate-600 font-sans">Belum ada data Order Delivery.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map(r => `
+                <tr class="hover:bg-white/50">
+                    <td class="p-3">${r.delivery_date}</td>
+                    <td class="p-3 font-sans">${forwarderBadgeHtml(r.forwarder, r.receiving_area)}</td>
+                    <td class="p-3 font-bold">${r.po_no}</td>
+                    <td class="p-3">${r.part_no}</td>
+                    <td class="p-3 text-center">${r.snp}</td>
+                    <td class="p-3 text-center">${r.qty_order}</td>
+                    <td class="p-3 text-center">${r.scanned_kanban}/${r.total_kanban}</td>
+                    <td class="p-3 text-center font-sans font-bold">${r.status}</td>
+                    <td class="p-3 text-right space-x-1">
+                        <button type="button" onclick="openOrderFormModal(${r.id})" class="px-2 py-1 rounded-lg bg-white text-slate-800 font-sans font-bold">Edit</button>
+                        <button type="button" onclick="deleteOrderRow(${r.id}, '${r.po_no}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-sans font-bold">Hapus</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openOrderFormModal(existingId = null) {
+            const ex = existingId ? STATE.orders.find(r => r.id === existingId) : null;
+            openModal(`
+                <form onsubmit="saveOrderForm(event, ${ex ? ex.id : 'null'})" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">${ex ? 'Edit Order Delivery' : 'Tambah Order Delivery'}</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block font-bold mb-1">Tgl Delivery</label>
+                            <input type="date" id="ofDate" required value="${ex ? ex.delivery_date : todayIso()}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Receiving Area</label>
+                            <input type="text" id="ofArea" required value="${ex ? ex.receiving_area : ''}" placeholder="7R01 / 7R03" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block font-bold mb-1">Nomor PO</label>
+                            <input type="text" id="ofPo" required value="${ex ? ex.po_no : ''}" placeholder="2004560525" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Item Line</label>
+                            <input type="text" id="ofLine" value="${ex ? (ex.item_line || '') : ''}" placeholder="00010" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block font-bold mb-1">Part No</label>
+                            <input type="text" id="ofPart" required value="${ex ? ex.part_no : ''}" placeholder="1375A924" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Qty Order (Pcs)</label>
+                            <input type="number" id="ofQty" required min="1" value="${ex ? ex.qty_order : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Order</button>
+                </form>
+            `);
+        }
+
+        async function saveOrderForm(e, existingId = null) {
+            e.preventDefault();
+            const partNo = document.getElementById('ofPart').value.trim().toUpperCase();
+            const area = document.getElementById('ofArea').value.trim().toUpperCase();
+            const qty = parseInt(document.getElementById('ofQty').value, 10) || 1;
+            const master = STATE.masterParts.find(m => m.part_no === partNo);
+            const snp = master ? Number(master.snp) : 1;
+            const prev = existingId ? STATE.orders.find(r => r.id === existingId) : null;
+            const payload = {
+                delivery_date: document.getElementById('ofDate').value,
+                po_no: document.getElementById('ofPo').value.trim().toUpperCase(),
+                part_no: partNo,
+                part_name: master ? master.part_name : partNo,
+                qty_order: qty,
+                snp,
+                total_kanban: Math.ceil(qty / snp),
+                scanned_kanban: prev ? prev.scanned_kanban : 0,
+                status: prev ? prev.status : 'OPEN',
+                leader_check: prev ? prev.leader_check : 'PENDING',
+                item_line: document.getElementById('ofLine').value.trim(),
+                receiving_area: area,
+                forwarder: classifyForwarder(area)
+            };
+            if (!IS_PREVIEW && sbClient) {
+                if (existingId) await sbClient.from('orders').update(payload).eq('id', existingId);
+                else await sbClient.from('orders').insert(payload);
+                await syncAllData(false);
+            } else {
+                if (existingId && prev) Object.assign(prev, payload);
+                else STATE.orders.push({ id: Date.now(), ...payload });
+            }
+            closeAppModal();
+            renderAdminOrderTable();
+            showToast('Tersimpan', `Order PO ${payload.po_no} disimpan.`, 'success');
+        }
+
+        async function deleteOrderRow(id, poNo) {
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('orders').delete().eq('id', id);
+                await syncAllData(false);
+            } else {
+                STATE.orders = STATE.orders.filter(r => r.id !== id);
+            }
+            renderAdminOrderTable();
+            showToast('Dihapus', `Baris order PO ${poNo} dihapus.`);
+        }
+
+        function downloadOrderTemplate() {
+            const ws = XLSX.utils.json_to_sheet([{
+                Delivery_Date: todayIso(),
+                Purchasing_Document: '2004560525',
+                Item: '00010',
+                Material: '1375A924',
+                Qty_Order: 24,
+                Receiving_Area: '7R01',
+                Firm_Flag: '*'
+            }]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Orders');
+            XLSX.writeFile(wb, 'Template_Order_Delivery.xlsx');
+        }
+
+        function onImportOrderFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                const toInsert = [];
+
+                rows.forEach(r => {
+                    const keys = Object.keys(r);
+                    const poVal = String(r[keys.find(k => k.toLowerCase().includes('po') || k.toLowerCase().includes('purchasing'))] || '').trim().toUpperCase();
+                    const partVal = String(r[keys.find(k => k.toLowerCase().includes('part') || k.toLowerCase().includes('material'))] || '').trim().toUpperCase();
+                    const qtyVal = parseInt(r[keys.find(k => k.toLowerCase().includes('qty'))], 10) || 0;
+                    const areaVal = String(r[keys.find(k => k.toLowerCase().includes('area') || k.toLowerCase().includes('receiving'))] || '').trim().toUpperCase();
+                    const lineVal = String(r[keys.find(k => k.toLowerCase() === 'item' || k.toLowerCase().includes('line'))] || '').trim();
+                    const firmKey = keys.find(k => k.toLowerCase().includes('firm') || k.toLowerCase().includes('ind'));
+                    const firmVal = firmKey ? String(r[firmKey] || '').trim() : '*';
+
+                    if (!poVal || !partVal || qtyVal <= 0) return;
+                    if (areaVal && !areaVal.startsWith('7R')) return;
+                    if (firmKey && firmVal !== '*') return;
+
+                    let delDate = todayIso();
+                    const dKey = keys.find(k => k.toLowerCase().includes('date') || k.toLowerCase().includes('tgl'));
+                    if (dKey && r[dKey]) {
+                        const rawD = r[dKey];
+                        if (rawD instanceof Date && !isNaN(rawD)) {
+                            delDate = `${rawD.getFullYear()}-${String(rawD.getMonth() + 1).padStart(2, '0')}-${String(rawD.getDate()).padStart(2, '0')}`;
+                        } else if (/^\d{4}-\d{2}-\d{2}/.test(String(rawD))) {
+                            delDate = String(rawD).substring(0, 10);
+                        }
+                    }
+
+                    const master = STATE.masterParts.find(m => m.part_no === partVal);
+                    const snp = master ? Number(master.snp) : 1;
+                    toInsert.push({
+                        delivery_date: delDate,
+                        po_no: poVal,
+                        part_no: partVal,
+                        part_name: master ? master.part_name : partVal,
+                        qty_order: qtyVal,
+                        snp,
+                        total_kanban: Math.ceil(qtyVal / snp),
+                        scanned_kanban: 0,
+                        status: 'OPEN',
+                        leader_check: 'PENDING',
+                        item_line: lineVal,
+                        receiving_area: areaVal,
+                        forwarder: classifyForwarder(areaVal)
+                    });
+                });
+
+                if (!toInsert.length) {
+                    showToast('Filter Kosong', 'Pastikan area diawali 7R dan kolom firm bertanda *.', 'error');
+                    return;
+                }
+                if (!IS_PREVIEW && sbClient) {
+                    await sbClient.from('orders').insert(toInsert);
+                    await syncAllData(false);
+                } else {
+                    toInsert.forEach(item => STATE.orders.push({ id: Date.now() + Math.random(), ...item }));
+                }
+                renderAdminOrderTable();
+                showToast('Import Order', `${toInsert.length} baris order berhasil diimpor.`, 'success');
+            };
+            reader.readAsArrayBuffer(file);
+            e.target.value = '';
+        }
+
+        function renderAdminReceh() {
+            const sBody = document.getElementById('admRecehStockBody');
+            const mBody = document.getElementById('admRecehMutasiBody');
+
+            sBody.innerHTML = !STATE.stockReceh.length
+                ? `<tr><td colspan="4" class="p-4 text-center text-slate-600 font-sans">Belum ada stok receh.</td></tr>`
+                : STATE.stockReceh.map(s => `
+                    <tr class="hover:bg-white/50">
+                        <td class="p-3 font-bold">${s.part_no}</td>
+                        <td class="p-3">${s.lokasi_rak}</td>
+                        <td class="p-3 text-center font-bold text-amber-800">${s.stock_qty}</td>
+                        <td class="p-3 text-right">
+                            <button type="button" onclick="openRecehStockModal('${s.part_no}')" class="px-2 py-1 rounded-lg bg-white text-slate-800 font-sans font-bold">Adjust</button>
+                        </td>
+                    </tr>
+                `).join('');
+
+            mBody.innerHTML = !STATE.mutasiReceh.length
+                ? `<tr><td colspan="6" class="p-4 text-center text-slate-600 font-sans">Belum ada mutasi receh.</td></tr>`
+                : STATE.mutasiReceh.map(m => `
+                    <tr class="hover:bg-white/50">
+                        <td class="p-2.5">${String(m.created_at || '').replace('T', ' ').substring(0, 16)}</td>
+                        <td class="p-2.5 font-bold">${m.part_no}</td>
+                        <td class="p-2.5 text-center font-sans font-bold">${m.mutation_type}</td>
+                        <td class="p-2.5 text-center font-bold">${m.qty}</td>
+                        <td class="p-2.5 font-sans">${m.po_ref || '-'}</td>
+                        <td class="p-2.5 text-center">${m.photo_url ? `<a href="${m.photo_url}" target="_blank" class="text-cyan-800 underline font-sans font-bold">Lihat</a>` : '-'}</td>
+                    </tr>
+                `).join('');
+        }
+
+        function openReturnRecehModal() {
+            openModal(`
+                <form onsubmit="saveReturnRecehForm(event)" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">Return Sisa Receh ke Rak (IN)</h3>
+                    <div>
+                        <label class="block font-bold mb-1">Part No</label>
+                        <input type="text" id="retPartNo" required placeholder="1375A924" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block font-bold mb-1">Lokasi Rak</label>
+                            <input type="text" id="retRak" required value="RAK-R01-A" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Qty Return (+ Pcs)</label>
+                            <input type="number" id="retQty" required min="1" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Referensi PO / Catatan</label>
+                        <input type="text" id="retNote" placeholder="Sisa unboxing PO..." class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold tactile-btn">Tambah Stok Receh</button>
+                </form>
+            `);
+        }
+
+        async function saveReturnRecehForm(e) {
+            e.preventDefault();
+            const partNo = document.getElementById('retPartNo').value.trim().toUpperCase();
+            const rak = document.getElementById('retRak').value.trim().toUpperCase();
+            const addQty = parseInt(document.getElementById('retQty').value, 10) || 0;
+            const note = document.getElementById('retNote').value.trim() || 'Return receh ke rak';
+            if (addQty <= 0) return;
+
+            const master = STATE.masterParts.find(m => m.part_no === partNo);
+            const ex = STATE.stockReceh.find(s => s.part_no === partNo);
+            const nextQty = (ex ? Number(ex.stock_qty) : 0) + addQty;
+
+            const stockPayload = {
+                part_no: partNo,
+                part_name: master ? master.part_name : partNo,
+                lokasi_rak: rak,
+                stock_qty: nextQty,
+                satuan: 'PCS',
+                last_update: new Date().toISOString()
+            };
+
+            const mutasiPayload = {
+                part_no: partNo,
+                mutation_type: 'IN (RETURN)',
+                qty: addQty,
+                po_ref: 'RETURN_RAK',
+                pic: STATE.currentUser?.username || 'ADMIN',
+                note,
+                photo_url: ''
+            };
+
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('stock_receh').upsert(stockPayload, { onConflict: 'part_no' });
+                await sbClient.from('mutasi_receh').insert(mutasiPayload);
+                await syncAllData(false);
+            } else {
+                if (ex) Object.assign(ex, stockPayload);
+                else STATE.stockReceh.push({ id: Date.now(), ...stockPayload });
+                STATE.mutasiReceh.unshift({ id: Date.now(), created_at: new Date().toISOString().replace('T', ' ').substring(0, 19), ...mutasiPayload });
+            }
+            closeAppModal();
+            renderAdminReceh();
+            showToast('Return Tercatat', `+${addQty} pcs ${partNo} masuk ke ${rak}.`, 'success');
+        }
+
+        function openRecehStockModal(partNo = '') {
+            const ex = STATE.stockReceh.find(s => s.part_no === partNo);
+            openModal(`
+                <form onsubmit="saveRecehStockForm(event)" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">Set / Adjust Stok Rak Receh</h3>
+                    <div>
+                        <label class="block font-bold mb-1">Part No</label>
+                        <input type="text" id="rsPartNo" required value="${ex ? ex.part_no : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Lokasi Rak</label>
+                        <input type="text" id="rsRak" required value="${ex ? ex.lokasi_rak : 'RAK-R01-A'}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Qty Stok Aktual (Pcs)</label>
+                        <input type="number" id="rsQty" required min="0" value="${ex ? ex.stock_qty : 0}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-700 text-white font-bold tactile-btn">Simpan Stok Receh</button>
+                </form>
+            `);
+        }
+
+        async function saveRecehStockForm(e) {
+            e.preventDefault();
+            const partNo = document.getElementById('rsPartNo').value.trim().toUpperCase();
+            const rak = document.getElementById('rsRak').value.trim().toUpperCase();
+            const qty = parseInt(document.getElementById('rsQty').value, 10) || 0;
+            const master = STATE.masterParts.find(m => m.part_no === partNo);
+
+            const payload = {
+                part_no: partNo,
+                part_name: master ? master.part_name : partNo,
+                lokasi_rak: rak,
+                stock_qty: qty,
+                satuan: 'PCS',
+                last_update: new Date().toISOString()
+            };
+
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('stock_receh').upsert(payload, { onConflict: 'part_no' });
+                await sbClient.from('mutasi_receh').insert({
+                    part_no: partNo,
+                    mutation_type: 'ADJUST',
+                    qty,
+                    po_ref: 'MANUAL_ADMIN',
+                    pic: STATE.currentUser?.username || 'ADMIN',
+                    note: `Set stok rak ${rak}`,
+                    photo_url: ''
+                });
+                await syncAllData(false);
+            } else {
+                const idx = STATE.stockReceh.findIndex(s => s.part_no === partNo);
+                if (idx >= 0) STATE.stockReceh[idx] = { ...STATE.stockReceh[idx], ...payload };
+                else STATE.stockReceh.push({ id: Date.now(), ...payload });
+            }
+            closeAppModal();
+            renderAdminReceh();
+            showToast('Stok Diperbarui', `Stok receh ${partNo} disimpan.`, 'success');
+        }
+
+        function renderAdminRoster() {
+            const ops = STATE.users.filter(u => String(u.role).toUpperCase() === 'OPERATOR');
+            const tbody = document.getElementById('admRosterTableBody');
+            if (!ops.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-600">Belum ada operator terdaftar.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = ops.map(op => {
+                const r = STATE.rosters.find(x => x.username.toUpperCase() === op.username.toUpperCase());
+                const cur = r ? computeShift(r.base_date, r.base_shift, 0).label : op.shift;
+                const nxt = r ? computeShift(r.base_date, r.base_shift, 1).label : '-';
+                return `
+                    <tr class="hover:bg-white/50">
+                        <td class="p-3"><strong>${op.full_name}</strong><div class="font-mono-code text-[10px] text-slate-500">${op.username}</div></td>
+                        <td class="p-3 font-mono-code text-[11px]">${r ? `${r.base_date} (S${r.base_shift})` : 'Belum diset'}</td>
+                        <td class="p-3 text-center font-bold">${cur}</td>
+                        <td class="p-3 text-center text-slate-600">${nxt}</td>
+                        <td class="p-3 text-right">
+                            <button type="button" onclick="openRosterModal('${op.username}')" class="px-2.5 py-1 rounded-lg bg-[#2C4359] text-white text-[11px] font-bold">Atur</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openRosterModal(username) {
+            const r = STATE.rosters.find(x => x.username.toUpperCase() === username.toUpperCase());
+            openModal(`
+                <form onsubmit="saveRosterForm(event, '${username}')" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">Atur Roster (${username})</h3>
+                    <div>
+                        <label class="block font-bold mb-1">Tanggal Acuan</label>
+                        <input type="date" id="rosBaseDate" required value="${r ? r.base_date : todayIso()}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Shift pada Tanggal Acuan</label>
+                        <select id="rosBaseShift" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
+                            <option value="1" ${r && Number(r.base_shift) === 1 ? 'selected' : ''}>Shift 1 (Pagi)</option>
+                            <option value="2" ${r && Number(r.base_shift) === 2 ? 'selected' : ''}>Shift 2 (Siang)</option>
+                            <option value="3" ${r && Number(r.base_shift) === 3 ? 'selected' : ''}>Shift 3 (Malam)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Roster</button>
+                </form>
+            `);
+        }
+
+        async function saveRosterForm(e, username) {
+            e.preventDefault();
+            const payload = {
+                username: username.toUpperCase(),
+                base_date: document.getElementById('rosBaseDate').value,
+                base_shift: parseInt(document.getElementById('rosBaseShift').value, 10) || 1,
+                note: 'Updated'
+            };
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('roster_shifts').upsert(payload, { onConflict: 'username' });
+                await syncAllData(false);
+            } else {
+                const idx = STATE.rosters.findIndex(r => r.username.toUpperCase() === payload.username);
+                if (idx >= 0) STATE.rosters[idx] = { ...STATE.rosters[idx], ...payload };
+                else STATE.rosters.push({ id: Date.now(), ...payload });
+            }
+            closeAppModal();
+            renderAdminRoster();
+            showToast('Roster Disimpan', `Jadwal rotasi ${username} diperbarui.`, 'success');
+        }
+
+        function renderAdminUsers() {
+            const tbody = document.getElementById('admUsersTableBody');
+            if (!STATE.users.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-600 font-sans">Belum ada user.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = STATE.users.map(u => `
+                <tr class="hover:bg-white/50">
+                    <td class="p-3 font-bold">${u.username}</td>
+                    <td class="p-3 font-sans">${u.full_name}</td>
+                    <td class="p-3 font-bold">${u.role}</td>
+                    <td class="p-3 font-sans">${u.shift || '-'}</td>
+                    <td class="p-3 text-center font-sans">${u.is_active ? 'AKTIF' : 'NONAKTIF'}</td>
+                    <td class="p-3 text-right">
+                        <button type="button" onclick="deleteUserRow(${u.id}, '${u.username}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-sans font-bold">Hapus</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openUserFormModal() {
+            openModal(`
+                <form onsubmit="saveUserForm(event)" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">Tambah User Baru</h3>
+                    <div>
+                        <label class="block font-bold mb-1">Username / NIK</label>
+                        <input type="text" id="ufUser" required placeholder="OP002" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Nama Lengkap</label>
+                        <input type="text" id="ufName" required class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block font-bold mb-1">Role</label>
+                            <select id="ufRole" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
+                                <option value="OPERATOR">OPERATOR</option>
+                                <option value="LEADER">LEADER</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">PIN (Opsional)</label>
+                            <input type="text" id="ufPin" placeholder="Kosongkan jika tanpa PIN" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan User</button>
+                </form>
+            `);
+        }
+
+        async function saveUserForm(e) {
+            e.preventDefault();
+            const payload = {
+                username: document.getElementById('ufUser').value.trim().toUpperCase(),
+                full_name: document.getElementById('ufName').value.trim(),
+                role: document.getElementById('ufRole').value,
+                pin_or_password: document.getElementById('ufPin').value.trim(),
+                shift: 'Shift 1 (Pagi)',
+                is_active: true
+            };
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('app_users').upsert(payload, { onConflict: 'username' });
+                await syncAllData(false);
+            } else {
+                STATE.users.push({ id: Date.now(), ...payload });
+            }
+            closeAppModal();
+            renderAdminUsers();
+            showToast('User Disimpan', `${payload.full_name} berhasil ditambahkan.`, 'success');
+        }
+
+        async function deleteUserRow(id, username) {
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('app_users').delete().eq('id', id);
+                await syncAllData(false);
+            } else {
+                STATE.users = STATE.users.filter(u => u.username !== username);
+            }
+            renderAdminUsers();
+            showToast('Dihapus', `User ${username} dihapus.`);
+        }
+
+        function renderHistoryTable() {
+            const sDate = document.getElementById('histStartDate')?.value || '';
+            const eDate = document.getElementById('histEndDate')?.value || '';
+            const q = (document.getElementById('histSearch')?.value || '').trim().toUpperCase();
+
+            const list = STATE.scanLogs.filter(l => {
+                const d = String(l.created_at || '').substring(0, 10);
+                if (sDate && d < sDate) return false;
+                if (eDate && d > eDate) return false;
+                if (!q) return true;
+                return `${l.po_no} ${l.part_no} ${l.operator_nik} ${l.qr_label}`.toUpperCase().includes(q);
+            });
+
+            const tbody = document.getElementById('admHistoryTableBody');
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-600 font-sans">Belum ada log scan sesuai filter.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map(l => `
+                <tr class="hover:bg-white/50">
+                    <td class="p-2.5">${String(l.created_at || '').replace('T', ' ').substring(0, 19)}</td>
+                    <td class="p-2.5 font-bold">${l.operator_nik}</td>
+                    <td class="p-2.5">${l.po_no}</td>
+                    <td class="p-2.5">${l.part_no}</td>
+                    <td class="p-2.5">${l.qr_label}</td>
+                    <td class="p-2.5 text-center font-sans font-bold">${l.status_match}</td>
+                    <td class="p-2.5 text-center">${l.photo_url ? `<a href="${l.photo_url}" target="_blank" class="text-cyan-800 underline font-sans font-bold">Foto</a>` : '-'}</td>
+                    <td class="p-2.5 font-sans">${l.remark || ''}</td>
+                </tr>
+            `).join('');
+        }
+
+        function exportHistoryExcel() {
+            if (!STATE.scanLogs.length) {
+                showToast('Kosong', 'Tidak ada log untuk diekspor.', 'error');
+                return;
+            }
+            const ws = XLSX.utils.json_to_sheet(STATE.scanLogs);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Scan_History');
+            XLSX.writeFile(wb, `MMKI_Scan_History_${todayIso()}.xlsx`);
+        }
+
+        async function saveSystemConfigForm(e) {
+            e.preventDefault();
+            const val = parseInt(document.getElementById('cfgFreezeSecInput').value, 10);
+            if (isNaN(val) || val < 0) return;
+            STATE.freezeSec = val;
+            if (!IS_PREVIEW && sbClient) {
+                await sbClient.from('system_config').upsert({
+                    config_key: 'LEADER_RECEH_FREEZE_SEC',
+                    config_value: String(val),
+                    description: 'Durasi freeze cek fisik part receh leader (detik)',
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'config_key' });
+            }
+            showToast('Tersimpan', `Durasi freeze diset ke ${val} detik.`, 'success');
+        }
+
+        // =====================================================================
+        // PWA SERVICE WORKER VIA BLOB & INITIALIZATION
+        // =====================================================================
+        function registerDynamicServiceWorker() {
+            if (!('serviceWorker' in navigator)) return;
+            try {
+                const swCode = `
+                    self.addEventListener('install', e => self.skipWaiting());
+                    self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+                    self.addEventListener('fetch', e => {});
+                `;
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+            } catch (_) {}
+        }
+
+        async function bootstrapApp() {
+            registerDynamicServiceWorker();
+
+            if (IS_PREVIEW) {
+                document.getElementById('previewModeBanner')?.classList.remove('hidden');
+                document.getElementById('dbStatusBadge').textContent = 'Mode Preview';
+            } else {
+                document.getElementById('previewModeBanner')?.remove();
+                document.getElementById('dbStatusBadge').textContent = 'Supabase Live';
+
+                let restored = false;
+                if (sbClient) {
+                    const { data } = await sbClient.auth.getSession();
+                    if (data?.session?.user) {
+                        STATE.currentUser = {
+                            authType: 'SUPABASE_AUTH',
+                            username: data.session.user.email,
+                            name: data.session.user.email,
+                            role: 'ADMIN',
+                            shift: 'All Shift'
+                        };
+                        restored = true;
+                    }
+                }
+                if (!restored) {
+                    try {
+                        const saved = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null');
+                        if (saved && saved.username && saved.role) {
+                            STATE.currentUser = saved;
+                        }
+                    } catch (_) {}
+                }
+                updateUserHeader();
+            }
+
+            setInterval(() => {
+                const el = document.getElementById('liveClockText');
+                if (el) el.textContent = 'Live: ' + new Date().toLocaleTimeString('id-ID', { hour12: false });
+            }, 1000);
+
+            setReportToday();
+            await syncAllData(false);
+            lucide.createIcons();
+        }
+
+        document.addEventListener('DOMContentLoaded', bootstrapApp);
+    </script>
+</body>
+</html>
