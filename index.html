@@ -7,7 +7,7 @@
     <title>MMKI-KD Prepare Report &amp; Poka-Yoke</title>
 
     <!-- PWA Manifest via Data URI -->
-    <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22MMKI-KD%20Prepare%20Report%20%26%20Poka-Yoke%22%2C%22short_name%22%3A%22MMKI-KD%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23CBD5E1%22%2C%22theme_color%22%3A%22%23334E68%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%200%2064%2064%27%253E%253Crect%2520width%3D%2764%27%2520height%3D%2764%27%2520rx%3D%2716%27%2520fill%3D%27%2523334E68%27%2F%3E%253Ctext%2520x%3D%2732%27%2520y%3D%2740%27%2520font-size%3D%2722%27%2520font-weight%3D%27900%27%2520fill%3D%27%2523ffffff%27%2520text-anchor%3D%27middle%27%253EKBI%253C%2Ftext%3E%253C%2Fsvg%3E%22%2C%22sizes%3D%22192x192%22%2C%22type%3D%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+    <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22MMKI-KD%20Prepare%20Report%20%26%20Poka-Yoke%22%2C%22short_name%22%3A%22MMKI-KD%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23CBD5E1%22%2C%22theme_color%22%3A%22%23334E68%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%200%2064%2064%27%253E%253Crect%2520width%3D%2764%27%2520height%3D%2764%27%2520rx%3D%2716%27%2520fill%3D%27%2523334E68%27%2F%3E%253Ctext%2520x%3D%2732%27%2520y%3D%2740%27%2520font-size%3D%2722%27%2520font-weight%3D%27900%27%2520fill%3D%27%2523ffffff%27%2520text-anchor%3D%27middle%27%253EKBI%253C%2Ftext%3E%253C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1268,13 +1268,13 @@
                 openModal(`
                     <form onsubmit="submitAdminLogin(event)" class="space-y-4 text-xs">
                         <div>
-                            <span class="px-2.5 py-0.5 rounded-full bg-[#2C4359] text-white text-[10px] font-extrabold uppercase">Supabase Auth</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-[#2C4359] text-white text-[10px] font-extrabold uppercase">Admin Access</span>
                             <h3 class="text-base font-black text-slate-900 mt-1.5">Login Administrator</h3>
-                            <p class="text-slate-600">Masuk menggunakan Email &amp; Password Supabase Auth.</p>
+                            <p class="text-slate-600">Masukkan Username/NIK Admin (tabel app_users) atau Email Supabase Auth.</p>
                         </div>
                         <div>
-                            <label class="block font-bold text-slate-700 mb-1">Email Admin</label>
-                            <input type="email" id="admLoginEmail" required placeholder="admin@perusahaan.com" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 text-slate-900 focus:outline-none">
+                            <label class="block font-bold text-slate-700 mb-1">Username / NIK / Email Admin</label>
+                            <input type="text" id="admLoginEmail" required placeholder="K00484 / admin / admin@domain.com" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono-code text-slate-900 focus:outline-none">
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">Password</label>
@@ -1295,10 +1295,6 @@
                             <label class="block font-bold text-slate-700 mb-1">Username / NIK</label>
                             <input type="text" id="tblUserId" required placeholder="${role === 'LEADER' ? 'LDR001' : 'OP001'}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono-code uppercase text-slate-900 focus:outline-none">
                         </div>
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1">PIN / Password (Opsional jika kosong)</label>
-                            <input type="password" id="tblUserPin" placeholder="Kosongkan jika tidak diset" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 text-slate-900 focus:outline-none">
-                        </div>
                         <button type="submit" id="btnTblLoginSubmit" class="w-full py-2.5 rounded-xl bg-cyan-900 hover:bg-cyan-950 text-white font-extrabold tactile-btn">Masuk ${role}</button>
                     </form>
                 `);
@@ -1307,12 +1303,12 @@
 
         async function submitAdminLogin(e) {
             e.preventDefault();
-            const email = document.getElementById('admLoginEmail').value.trim();
+            const identifier = document.getElementById('admLoginEmail').value.trim();
             const password = document.getElementById('admLoginPass').value;
             const btn = document.getElementById('btnAdmLoginSubmit');
 
             if (IS_PREVIEW) {
-                STATE.currentUser = { authType: 'SUPABASE_AUTH', username: email, name: 'Administrator', role: 'ADMIN', shift: 'All Shift' };
+                STATE.currentUser = { authType: 'TABLE_USER', username: identifier, name: 'Administrator', role: 'ADMIN', shift: 'All Shift' };
                 closeAppModal();
                 updateUserHeader();
                 navigateTo('admin');
@@ -1326,20 +1322,56 @@
             btn.disabled = true;
             btn.textContent = 'Memverifikasi...';
             try {
-                const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
-                if (error) throw error;
-                localStorage.removeItem(SESSION_STORAGE_KEY);
+                // 1. Jika input mengandung '@', coba Supabase Auth terlebih dahulu
+                if (identifier.includes('@')) {
+                    const { data, error } = await sbClient.auth.signInWithPassword({ email: identifier, password });
+                    if (error) throw error;
+                    localStorage.removeItem(SESSION_STORAGE_KEY);
+                    STATE.currentUser = {
+                        authType: 'SUPABASE_AUTH',
+                        username: data.user?.email || identifier,
+                        name: data.user?.email || 'Administrator',
+                        role: 'ADMIN',
+                        shift: 'All Shift'
+                    };
+                    closeAppModal();
+                    updateUserHeader();
+                    navigateTo('admin');
+                    showToast('Berhasil Masuk', 'Sesi Admin Supabase Auth aktif.', 'success');
+                    return;
+                }
+
+                // 2. Cek ke tabel app_users untuk Username/NIK ber-role ADMIN
+                const { data: tblUser, error: tblErr } = await sbClient
+                    .from('app_users')
+                    .select('*')
+                    .ilike('username', identifier)
+                    .eq('is_active', true)
+                    .maybeSingle();
+
+                if (tblErr) throw tblErr;
+                if (!tblUser) {
+                    throw new Error(`Username/NIK "${identifier}" tidak ditemukan di tabel app_users.`);
+                }
+                if (String(tblUser.role).toUpperCase() !== 'ADMIN') {
+                    throw new Error(`Akun "${tblUser.username}" ber-role ${tblUser.role}, bukan ADMIN.`);
+                }
+                if (tblUser.pin_or_password && String(tblUser.pin_or_password) !== String(password)) {
+                    throw new Error('Password Admin tidak sesuai.');
+                }
+
                 STATE.currentUser = {
-                    authType: 'SUPABASE_AUTH',
-                    username: data.user?.email || email,
-                    name: data.user?.email || 'Administrator',
+                    authType: 'TABLE_USER',
+                    username: tblUser.username,
+                    name: tblUser.full_name || tblUser.username,
                     role: 'ADMIN',
-                    shift: 'All Shift'
+                    shift: tblUser.shift || 'All Shift'
                 };
+                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(STATE.currentUser));
                 closeAppModal();
                 updateUserHeader();
                 navigateTo('admin');
-                showToast('Berhasil Masuk', 'Sesi Admin Supabase Auth aktif.', 'success');
+                showToast('Berhasil Masuk', `Selamat datang, ${STATE.currentUser.name} (ADMIN).`, 'success');
             } catch (err) {
                 showToast('Login Gagal', err.message || 'Kredensial Admin tidak valid.', 'error');
             } finally {
@@ -1351,7 +1383,6 @@
         async function submitTableUserLogin(e, expectedRole) {
             e.preventDefault();
             const nikInput = document.getElementById('tblUserId').value.trim().toUpperCase();
-            const pinInput = document.getElementById('tblUserPin').value;
             const btn = document.getElementById('btnTblLoginSubmit');
 
             if (IS_PREVIEW) {
@@ -1394,10 +1425,6 @@
                 }
                 if (expectedRole === 'LEADER' && !['LEADER', 'ADMIN'].includes(String(data.role).toUpperCase())) {
                     showToast('Akses Ditolak', `Akun ini ber-role ${data.role}, bukan LEADER.`, 'error');
-                    return;
-                }
-                if (data.pin_or_password && String(data.pin_or_password) !== String(pinInput)) {
-                    showToast('PIN Salah', 'PIN / Password tidak sesuai.', 'error');
                     return;
                 }
 
@@ -3126,10 +3153,11 @@
                             <select id="ufRole" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
                                 <option value="OPERATOR">OPERATOR</option>
                                 <option value="LEADER">LEADER</option>
+                                <option value="ADMIN">ADMIN</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block font-bold mb-1">PIN (Opsional)</label>
+                            <label class="block font-bold mb-1">PIN / Password</label>
                             <input type="text" id="ufPin" placeholder="Kosongkan jika tanpa PIN" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
                         </div>
                     </div>
