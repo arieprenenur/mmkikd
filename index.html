@@ -3307,7 +3307,7 @@
                 document.getElementById('dbStatusBadge').textContent = 'Mode Preview';
             } else {
                 document.getElementById('previewModeBanner')?.remove();
-                document.getElementById('dbStatusBadge').textContent = 'Supabase Live';
+                document.getElementById('dbStatusBadge').textContent = '';
 
                 let restored = false;
                 if (sbClient) {
