@@ -158,9 +158,9 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
-                <div class="hidden lg:flex flex-col text-right mr-1">
-                    <span id="liveClockText" class="text-xs font-mono-code font-bold text-slate-800">Live: 00:00:00</span>
-                    </div>
+                <div class="hidden sm:flex items-center mr-1 px-2.5 py-1.5 rounded-xl bg-white/75 border border-white/80 shadow-xs">
+                    <span id="liveClockText" class="text-xs font-mono-code font-bold text-slate-800">00:00:00</span>
+                </div>
 
                 <button type="button" id="btnInstallPwa" onclick="triggerInstallPwa()" title="Install Aplikasi ke Layar Utama" class="hidden px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs items-center gap-1.5 tactile-btn">
                     <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -3303,10 +3303,8 @@
 
             if (IS_PREVIEW) {
                 document.getElementById('previewModeBanner')?.classList.remove('hidden');
-                document.getElementById('dbStatusBadge').textContent = 'Mode Preview';
             } else {
                 document.getElementById('previewModeBanner')?.remove();
-                document.getElementById('dbStatusBadge').textContent = '';
 
                 let restored = false;
                 if (sbClient) {
@@ -3333,10 +3331,12 @@
                 updateUserHeader();
             }
 
-            setInterval(() => {
+            const updateClock = () => {
                 const el = document.getElementById('liveClockText');
-                if (el) el.textContent = 'Live: ' + new Date().toLocaleTimeString('id-ID', { hour12: false });
-            }, 1000);
+                if (el) el.textContent = new Date().toLocaleTimeString('id-ID', { hour12: false });
+            };
+            updateClock();
+            setInterval(updateClock, 1000);
 
             setReportToday();
             await syncAllData(false);
