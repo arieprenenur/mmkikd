@@ -4,10 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#334E68">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MMKI-KD">
     <title>MMKI-KD Prepare Report &amp; Poka-Yoke</title>
 
-    <!-- PWA Manifest via Data URI -->
-    <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22MMKI-KD%20Prepare%20Report%20%26%20Poka-Yoke%22%2C%22short_name%22%3A%22MMKI-KD%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23CBD5E1%22%2C%22theme_color%22%3A%22%23334E68%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%200%2064%2064%27%253E%253Crect%2520width%3D%2764%27%2520height%3D%2764%27%2520rx%3D%2716%27%2520fill%3D%27%2523334E68%27%2F%3E%253Ctext%2520x%3D%2732%27%2520y%3D%2740%27%2520font-size%3D%2722%27%2520font-weight%3D%27900%27%2520fill%3D%27%2523ffffff%27%2520text-anchor%3D%27middle%27%253EKBI%253C%2Ftext%3E%253C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+    <!-- Favicon & PWA Icons (Menggunakan aset yang tersedia di repo GitHub / fallback SVG) -->
+    <link rel="icon" href="./favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <link rel="manifest" id="pwaManifestLink" href="./manifest.json">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -58,13 +63,16 @@
         }
 
         .tactile-card {
-            background: var(--bg-card);
             backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 255, 255, 0.7);
             box-shadow:
                 0 8px 20px -6px rgba(16, 42, 67, 0.11),
                 inset 0 1px 0 rgba(255, 255, 255, 0.9);
             transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .tactile-card:not([class*="from-"]) {
+            background: var(--bg-card);
         }
 
         .tactile-card:hover {
@@ -154,6 +162,11 @@
                     <span id="liveClockText" class="text-xs font-mono-code font-bold text-slate-800">Live: 00:00:00</span>
                     <span id="dbStatusBadge" class="text-[10px] font-bold text-teal-800">Supabase Ready</span>
                 </div>
+
+                <button type="button" id="btnInstallPwa" onclick="triggerInstallPwa()" title="Install Aplikasi ke Layar Utama" class="hidden px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs items-center gap-1.5 tactile-btn">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Install App</span>
+                </button>
 
                 <button type="button" onclick="syncAllData(true)" title="Sinkronkan Data" class="px-3 py-2 rounded-xl bg-white/80 hover:bg-white text-slate-800 text-xs font-bold border border-white/80 shadow-xs flex items-center gap-1.5 tactile-btn">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-cyan-800"></i>
@@ -1102,73 +1115,99 @@
         }
 
         // =====================================================================
-        // SEED DATA MINIMALIS (HANYA DIPAKAI SAAT IS_PREVIEW = true)
+        // PWA SERVICE WORKER, MANIFEST & INSTALL PROMPT
         // =====================================================================
-        function loadPreviewDummyData() {
-            const t = todayIso();
-            STATE.freezeSec = 10;
-            STATE.masterParts = [
-                { id: 1, id_inventory: '501096', part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', snp: 12 },
-                { id: 2, id_inventory: '500953S', part_no: '1375B077', part_name: 'RESERVOIR ASSY, WATER', snp: 20 }
-            ];
-            STATE.orders = [
-                {
-                    id: 1,
-                    delivery_date: t,
-                    po_no: '2004560523',
-                    part_no: '1375A924',
-                    part_name: 'TANK ASSY, CONDENSER',
-                    qty_order: 28,
-                    snp: 12,
-                    total_kanban: 3,
-                    scanned_kanban: 3,
-                    status: 'WAIT_LEADER_CHECK',
-                    leader_check: 'PENDING',
-                    item_line: '00010',
-                    receiving_area: '7R01',
-                    forwarder: 'FUJITRANS'
-                },
-                {
-                    id: 2,
-                    delivery_date: t,
-                    po_no: '2004560524',
-                    part_no: '1375B077',
-                    part_name: 'RESERVOIR ASSY, WATER',
-                    qty_order: 40,
-                    snp: 20,
-                    total_kanban: 2,
-                    scanned_kanban: 0,
-                    status: 'OPEN',
-                    leader_check: 'PENDING',
-                    item_line: '00010',
-                    receiving_area: '7R03',
-                    forwarder: 'TJU / SENOPATI'
-                }
-            ];
-            STATE.users = [
-                { id: 1, username: 'OP001', pin_or_password: '', full_name: 'Ahmad Fauzi', role: 'OPERATOR', shift: 'Shift 1 (Pagi)', is_active: true },
-                { id: 2, username: 'LDR001', pin_or_password: '', full_name: 'Sunaryo', role: 'LEADER', shift: 'All Shift', is_active: true }
-            ];
-            STATE.rosters = [
-                { id: 1, username: 'OP001', base_date: t, base_shift: 1, note: 'Preview' }
-            ];
-            STATE.stockReceh = [
-                { id: 1, part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', lokasi_rak: 'RAK-R01-A', stock_qty: 12, satuan: 'PCS', last_update: t }
-            ];
-            STATE.mutasiReceh = [
-                { id: 1, created_at: `${t} 08:15:00`, part_no: '1375A924', mutation_type: 'IN', qty: 12, po_ref: 'INBOUND', pic: 'OP001', note: 'Stok awal rak receh', photo_url: '' }
-            ];
-            STATE.scanLogs = [
-                { id: 1, created_at: `${t} 08:30:00`, operator_nik: 'OP001', po_no: '2004560523', part_no: '1375A924', kanban_barcode: '1375A924', qr_label: '501096PAKINGRECEH', status_match: 'MATCH (+1 COUNT)', remark: 'MATCH RECEH (4 pcs)', photo_url: '' }
-            ];
+        let deferredInstallPrompt = null;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('btnInstallPwa');
+            if (btn) {
+                btn.classList.remove('hidden');
+                btn.classList.add('flex');
+            }
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            document.getElementById('btnInstallPwa')?.classList.add('hidden');
+            showToast('Terpasang', 'Aplikasi MMKI-KD berhasil diinstal ke perangkat.', 'success');
+        });
+
+        async function triggerInstallPwa() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                deferredInstallPrompt = null;
+                document.getElementById('btnInstallPwa')?.classList.add('hidden');
+            }
+        }
+
+        function setupPwaStandalone() {
+            // 1. Jika dibuka langsung sebagai file lokal (file://), gunakan Data URI manifest
+            if (window.location.protocol === 'file:') {
+                const manifestObj = {
+                    name: 'MMKI-KD Prepare Report & Poka-Yoke',
+                    short_name: 'MMKI-KD',
+                    start_url: '.',
+                    display: 'standalone',
+                    background_color: '#CBD5E1',
+                    theme_color: '#334E68'
+                };
+                const link = document.getElementById('pwaManifestLink');
+                if (link) link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
+                return;
+            }
+
+            // 2. Daftarkan ./sw.js asli dari repo GitHub jika tersedia, atau fallback dinamis
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js', { scope: './' })
+                    .then((reg) => reg.update().catch(() => {}))
+                    .catch(() => {
+                        try {
+                            const swCode = `
+                                self.addEventListener('install', e => self.skipWaiting());
+                                self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+                                self.addEventListener('fetch', e => {});
+                            `;
+                            const blob = new Blob([swCode], { type: 'application/javascript' });
+                            navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+                        } catch (_) {}
+                    });
+            }
         }
 
         // =====================================================================
-        // SUPABASE DATA LAYER (100% AKTIF SAAT IS_PREVIEW = false)
+        // DATA SYNCHRONIZATION
         // =====================================================================
+        function loadPreviewDummyData() {
+            const t = todayIso();
+            STATE.masterParts = [
+                { id: 1, id_inventory: '501096', part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', snp: 12 },
+                { id: 2, id_inventory: '501102', part_no: '1375B077', part_name: 'RESERVOIR ASSY, WATER', snp: 20 }
+            ];
+            STATE.orders = [
+                { id: 1, delivery_date: t, po_no: '2004560523', part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', qty_order: 28, snp: 12, total_kanban: 3, scanned_kanban: 0, status: 'OPEN', leader_check: 'PENDING', item_line: '00010', receiving_area: '7R01', forwarder: 'FUJITRANS' },
+                { id: 2, delivery_date: t, po_no: '2004560524', part_no: '1375B077', part_name: 'RESERVOIR ASSY, WATER', qty_order: 40, snp: 20, total_kanban: 2, scanned_kanban: 0, status: 'OPEN', leader_check: 'PENDING', item_line: '00010', receiving_area: '7R03', forwarder: 'TJU / SENOPATI' }
+            ];
+            STATE.users = [
+                { id: 1, username: 'OP001', pin_or_password: '', full_name: 'Ahmad Fauzi', role: 'OPERATOR', shift: 'Shift 1 (Pagi)', is_active: true },
+                { id: 2, username: 'LDR001', pin_or_password: '', full_name: 'Sunaryo', role: 'LEADER', shift: 'All Shift', is_active: true },
+                { id: 3, username: 'ADMIN', pin_or_password: 'admin123', full_name: 'Administrator', role: 'ADMIN', shift: 'All Shift', is_active: true }
+            ];
+            STATE.rosters = [
+                { id: 1, username: 'OP001', base_date: t, base_shift: 1, note: 'Default' }
+            ];
+            STATE.stockReceh = [
+                { id: 1, part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', lokasi_rak: 'RAK-R01-A', stock_qty: 16, satuan: 'PCS' }
+            ];
+        }
+
         async function syncAllData(notify = false) {
             if (IS_PREVIEW) {
-                loadPreviewDummyData();
+                if (!STATE.masterParts.length) loadPreviewDummyData();
                 refreshCurrentView();
                 if (notify) showToast('Preview Sync', 'Data memori lokal diperbarui.');
                 return;
@@ -3258,23 +3297,10 @@
         }
 
         // =====================================================================
-        // PWA SERVICE WORKER VIA BLOB & INITIALIZATION
+        // INITIALIZATION
         // =====================================================================
-        function registerDynamicServiceWorker() {
-            if (!('serviceWorker' in navigator)) return;
-            try {
-                const swCode = `
-                    self.addEventListener('install', e => self.skipWaiting());
-                    self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-                    self.addEventListener('fetch', e => {});
-                `;
-                const blob = new Blob([swCode], { type: 'application/javascript' });
-                navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
-            } catch (_) {}
-        }
-
         async function bootstrapApp() {
-            registerDynamicServiceWorker();
+            setupPwaStandalone();
 
             if (IS_PREVIEW) {
                 document.getElementById('previewModeBanner')?.classList.remove('hidden');
