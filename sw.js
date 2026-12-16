@@ -1,4 +1,4 @@
-const CACHE_NAME = 'MMKI-KD-pwa-v2'; // ← naikkan versi
+const CACHE_NAME = 'MMKI-KD-pwa-v3'; // ← naikkan versi
 const urlsToCache = [ '/', '/index.html', '/manifest.json' ];
 
 // 1. Install: simpan file baru ke cache baru
