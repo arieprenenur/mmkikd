@@ -4,15 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#334E68">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="MMKI-KD">
     <title>MMKI-KD Prepare Report &amp; Poka-Yoke</title>
 
-    <!-- Favicon & PWA Icons (Menggunakan aset yang tersedia di repo GitHub / fallback SVG) -->
+    <!-- PWA Manifest & Icons -->
+    <link rel="manifest" href="./manifest.json">
     <link rel="icon" href="./favicon.ico" sizes="any">
     <link rel="apple-touch-icon" href="./icon-192.png">
-    <link rel="manifest" id="pwaManifestLink" href="./manifest.json">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -62,17 +59,17 @@
                 inset 0 1px 0 rgba(255, 255, 255, 0.85);
         }
 
+        .tactile-card:not([class*="from-"]) {
+            background: var(--bg-card);
+        }
+
         .tactile-card {
             backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.72);
             box-shadow:
                 0 8px 20px -6px rgba(16, 42, 67, 0.11),
                 inset 0 1px 0 rgba(255, 255, 255, 0.9);
             transition: transform 0.16s ease, box-shadow 0.16s ease;
-        }
-
-        .tactile-card:not([class*="from-"]) {
-            background: var(--bg-card);
         }
 
         .tactile-card:hover {
@@ -98,6 +95,16 @@
 
         .laser-line {
             animation: laserAnim 1.4s ease-in-out infinite;
+        }
+
+        @keyframes shakeAnim {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+
+        .shake-box {
+            animation: shakeAnim 0.35s ease-in-out;
         }
 
         .sticky-table-wrapper {
@@ -158,11 +165,12 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
-                <div class="hidden sm:flex items-center mr-1 px-2.5 py-1.5 rounded-xl bg-white/75 border border-white/80 shadow-xs">
-                    <span id="liveClockText" class="text-xs font-mono-code font-bold text-slate-800">00:00:00</span>
+                <div class="flex items-center px-2.5 py-1 rounded-xl bg-white/60 border border-white/80 mr-0.5">
+                    <span id="liveClockText" class="text-[11px] sm:text-xs font-mono-code font-bold text-slate-800 whitespace-nowrap">Live: --:--:--</span>
                 </div>
 
-                <button type="button" id="btnInstallPwa" onclick="triggerInstallPwa()" title="Install Aplikasi ke Layar Utama" class="hidden px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs items-center gap-1.5 tactile-btn">
+                <!-- Tombol Install PWA (Otomatis muncul saat siap di-install) -->
+                <button type="button" id="btnInstallPwa" onclick="triggerPwaInstall()" class="hidden px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs items-center gap-1.5 tactile-btn">
                     <i data-lucide="download" class="w-3.5 h-3.5"></i>
                     <span class="hidden sm:inline">Install App</span>
                 </button>
@@ -207,10 +215,10 @@
 
                 <!-- Pill User Aktif -->
                 <div id="activeUserPill" class="hidden items-center gap-2 bg-white/80 border border-white/80 rounded-xl px-2.5 py-1.5 shadow-xs">
-                    <button type="button" onclick="navigateTo(STATE.currentUser?.role?.toLowerCase() || 'report')" class="text-right hidden sm:block">
+                    <div class="text-right hidden sm:block">
                         <span id="activeUserName" class="text-xs font-extrabold text-slate-900 block leading-tight">-</span>
                         <span id="activeUserMeta" class="text-[10px] font-mono-code font-bold text-cyan-800 block leading-tight">-</span>
-                    </button>
+                    </div>
                     <button type="button" onclick="logoutCurrentUser()" title="Keluar" class="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 tactile-btn">
                         <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
                     </button>
@@ -229,6 +237,62 @@
         <button type="button" onclick="hideToast()" class="text-slate-400 hover:text-slate-700">
             <i data-lucide="x" class="w-4 h-4"></i>
         </button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- POP-UP MASA TENGGANG & PENANGGUHAN OTOMATIS                            -->
+    <!-- ===================================================================== -->
+    <div id="graceModalBackdrop" onclick="handleGraceBackdropClick(event)" class="hidden fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div id="graceModalBox" class="tactile-card rounded-3xl max-w-md w-full p-6 relative border-2 border-amber-500/80 shadow-2xl space-y-4">
+            <!-- Tombol Silang (X) -->
+            <button type="button" id="btnCloseGraceModal" onclick="attemptCloseGraceModal()" title="Tutup Pemberitahuan" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-200/90 hover:bg-rose-600 hover:text-white text-slate-800 flex items-center justify-center font-black transition shadow-xs">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+
+            <div class="flex items-center gap-3 pr-8">
+                <div id="graceIconWrap" class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-md flex-shrink-0">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <span id="graceBadgeLabel" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase tracking-wider">Pemberitahuan Sistem</span>
+                    <h3 id="graceModalTitle" class="text-base sm:text-lg font-black text-slate-900 mt-1">⚠ Warning: System Dalam Masa Tenggang</h3>
+                </div>
+            </div>
+
+            <!-- Box Hitung Mundur -->
+            <div id="graceCountdownPanel" class="rounded-2xl bg-gradient-to-br from-amber-100/95 via-orange-100/90 to-rose-100/90 border border-amber-300/80 p-4 text-center space-y-2">
+                <span id="graceDueLabel" class="text-[11px] font-bold text-slate-700 block">Batas Waktu: -</span>
+                <div class="grid grid-cols-4 gap-2 font-mono-code">
+                    <div class="bg-white/90 rounded-xl py-2 px-1 shadow-xs">
+                        <strong id="cdDays" class="text-lg sm:text-xl font-black text-rose-700 block leading-none">00</strong>
+                        <span class="text-[9px] font-sans font-bold uppercase text-slate-500">Hari</span>
+                    </div>
+                    <div class="bg-white/90 rounded-xl py-2 px-1 shadow-xs">
+                        <strong id="cdHours" class="text-lg sm:text-xl font-black text-amber-800 block leading-none">00</strong>
+                        <span class="text-[9px] font-sans font-bold uppercase text-slate-500">Jam</span>
+                    </div>
+                    <div class="bg-white/90 rounded-xl py-2 px-1 shadow-xs">
+                        <strong id="cdMins" class="text-lg sm:text-xl font-black text-amber-800 block leading-none">00</strong>
+                        <span class="text-[9px] font-sans font-bold uppercase text-slate-500">Menit</span>
+                    </div>
+                    <div class="bg-white/90 rounded-xl py-2 px-1 shadow-xs">
+                        <strong id="cdSecs" class="text-lg sm:text-xl font-black text-rose-600 block leading-none">00</strong>
+                        <span class="text-[9px] font-sans font-bold uppercase text-slate-500">Detik</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="graceMessageText" class="rounded-2xl bg-white/80 border border-slate-300/60 p-3.5 text-xs text-slate-800 leading-relaxed font-medium">
+                Segera komunikasi dengan <strong>Mas Ari</strong>. Selanjutnya untuk melanjutkan silahkan klik tanda silang (<span class="font-bold">×</span>) di pojok kanan atas untuk menutup pemberitahuan ini.
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+                <button type="button" onclick="replayGraceVoice()" class="px-3 py-2 rounded-xl bg-white/90 hover:bg-white text-slate-800 text-xs font-bold border border-slate-300/70 flex items-center gap-1.5 tactile-btn">
+                    <i data-lucide="volume-2" class="w-3.5 h-3.5 text-amber-700"></i>
+                   </button>
+                <span id="graceFooterHint" class="text-[11px] font-semibold text-slate-500">Klik (×) untuk menutup</span>
+            </div>
+        </div>
     </div>
 
     <!-- ===================================================================== -->
@@ -281,132 +345,134 @@
             </div>
         </section>
 
-        <!-- 4 KPI Bento Cards -->
+        <!-- 4 KPI Bento Cards (Distinct Colors & Live Progress) -->
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-            <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-sky-200/95 via-sky-100/90 to-cyan-100/90 border-sky-300/80 flex items-center justify-between">
+            <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-sky-200/95 via-sky-100/90 to-blue-200/85 border-sky-300/70 flex items-center justify-between">
                 <div>
                     <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-900 block">Total PO</span>
-                    <div id="kpiTotalPo" class="text-2xl sm:text-3xl font-black font-mono-code text-sky-950 mt-1">0</div>
-                    <span class="text-[11px] font-medium text-sky-800 block mt-0.5">Delivery Order</span>
+                    <div id="kpiTotalPo" class="text-2xl sm:text-3xl font-black font-mono-code text-slate-900 mt-1">0</div>
+                    <span class="text-[11px] font-semibold text-sky-800 block mt-0.5">Delivery Order</span>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-sky-700 text-white flex items-center justify-center shadow-sm">
                     <i data-lucide="clipboard-list" class="w-5 h-5"></i>
                 </div>
             </div>
 
-            <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-emerald-200/95 via-emerald-100/90 to-teal-100/90 border-emerald-300/80 flex items-center justify-between">
+            <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-emerald-200/95 via-teal-100/90 to-emerald-200/85 border-emerald-300/70 flex items-center justify-between">
                 <div>
                     <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-900 block">Item Part Order</span>
-                    <div id="kpiTotalItems" class="text-2xl sm:text-3xl font-black font-mono-code text-emerald-950 mt-1">0</div>
-                    <span class="text-[11px] font-medium text-emerald-800 block mt-0.5">Total Baris Part</span>
+                    <div id="kpiTotalItems" class="text-2xl sm:text-3xl font-black font-mono-code text-slate-900 mt-1">0</div>
+                    <span class="text-[11px] font-semibold text-emerald-800 block mt-0.5">Total Baris Part</span>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-sm">
                     <i data-lucide="boxes" class="w-5 h-5"></i>
                 </div>
             </div>
 
-            <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-amber-200/95 via-amber-100/90 to-orange-100/90 border-amber-300/80 flex items-center justify-between">
+            <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-amber-200/95 via-orange-100/90 to-amber-200/85 border-amber-300/70 flex items-center justify-between">
                 <div>
                     <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900 block">Total Qty Order</span>
-                    <div id="kpiTotalQty" class="text-2xl sm:text-3xl font-black font-mono-code text-amber-950 mt-1">0</div>
-                    <span class="text-[11px] font-medium text-amber-800 block mt-0.5">Unit Fisik (Pcs)</span>
+                    <div id="kpiTotalQty" class="text-2xl sm:text-3xl font-black font-mono-code text-slate-900 mt-1">0</div>
+                    <span class="text-[11px] font-semibold text-amber-900 block mt-0.5">Unit Fisik (Pcs)</span>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-amber-600 text-white flex items-center justify-center shadow-sm">
                     <i data-lucide="package" class="w-5 h-5"></i>
                 </div>
             </div>
 
-            <div class="relative overflow-hidden tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-indigo-200/95 via-violet-100/90 to-purple-100/90 border-indigo-300/80 flex items-center justify-between">
-                <div id="kpiAchFillBg" class="absolute inset-y-0 left-0 bg-indigo-500/20 transition-all duration-500 pointer-events-none" style="width: 0%"></div>
-                <div class="relative z-10 flex-1 pr-2">
-                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900 block">Achievement Qty</span>
-                    <div id="kpiAchPct" class="text-2xl sm:text-3xl font-black font-mono-code text-indigo-950 mt-1">0%</div>
-                    <span id="kpiAchSub" class="text-[11px] font-mono-code font-semibold text-indigo-800 block mt-0.5">0 / 0 Pcs</span>
-                    <span id="kpiAchStatusNote" class="text-[10px] font-sans font-bold text-amber-800 block mt-0.5"></span>
-                    <div class="w-full bg-white/80 rounded-full h-1.5 mt-2 overflow-hidden">
-                        <div id="kpiAchProgressBar" class="bg-indigo-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            <div class="relative overflow-hidden tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-indigo-200/95 via-violet-100/90 to-indigo-200/85 border-indigo-300/70">
+                <div id="kpiAchWaterFill" class="absolute inset-y-0 left-0 bg-indigo-500/20 pointer-events-none transition-all duration-500" style="width: 0%"></div>
+                <div class="relative z-10 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-950 block">Achievement Qty</span>
+                        <div id="kpiAchPct" class="text-2xl sm:text-3xl font-black font-mono-code text-rose-600 mt-1">0%</div>
+                        <span id="kpiAchSub" class="text-[11px] font-mono-code font-bold text-indigo-950 block mt-0.5">0 / 0 Pcs</span>
+                        <span id="kpiAchWaitNote" class="hidden text-[10px] font-bold text-amber-800 block mt-0.5"></span>
+                    </div>
+                    <div class="w-11 h-11 rounded-2xl bg-indigo-700 text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="trending-up" class="w-5 h-5"></i>
                     </div>
                 </div>
-                <div class="relative z-10 w-11 h-11 rounded-2xl bg-indigo-700 text-white flex items-center justify-center shadow-sm flex-shrink-0">
-                    <i data-lucide="trending-up" class="w-5 h-5"></i>
+                <div class="relative z-10 w-full bg-white/80 rounded-full h-1.5 mt-2.5 overflow-hidden">
+                    <div id="kpiAchBar" class="bg-indigo-700 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
                 </div>
             </div>
         </section>
 
         <!-- Terpisah: FUJITRANS vs TJU / SENOPATI -->
         <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div onclick="toggleQuickForwarder('FUJITRANS')" class="relative overflow-hidden cursor-pointer tactile-card rounded-3xl p-5 space-y-3.5 bg-gradient-to-br from-sky-100/95 via-slate-100/95 to-cyan-100/90 border-l-4 border-l-sky-700">
-                <div id="ftWaterFill" class="absolute inset-y-0 left-0 bg-sky-500/15 transition-all duration-500 pointer-events-none" style="width: 0%"></div>
+            <div onclick="toggleQuickForwarder('FUJITRANS')" class="relative overflow-hidden cursor-pointer tactile-card rounded-3xl p-5 space-y-3 bg-gradient-to-br from-sky-200/95 via-cyan-100/90 to-blue-200/85 border-l-4 border-l-sky-700">
+                <div id="ftWaterFill" class="absolute inset-y-0 left-0 bg-sky-500/15 pointer-events-none transition-all duration-500" style="width: 0%"></div>
                 <div class="relative z-10 flex items-center justify-between">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-2xl bg-sky-800 text-white font-black text-xs flex items-center justify-center shadow-sm">FT</div>
+                        <div class="w-10 h-10 rounded-2xl bg-sky-800 text-white font-black text-xs flex items-center justify-center shadow-xs">FT</div>
                         <div>
-                            <h2 class="text-sm sm:text-base font-black text-sky-950">FUJITRANS</h2>
-                            <p class="text-[10px] font-mono-code font-semibold text-sky-800">7R01, 7R02, 7R05, 7R07, 7R81–7R85</p>
+                            <h2 class="text-sm sm:text-base font-black text-slate-900">FUJITRANS</h2>
+                            <p class="text-[10px] font-mono-code font-semibold text-sky-900">7R01, 7R02, 7R05, 7R07, 7R81–7R85</p>
                         </div>
                     </div>
                     <span id="ftPctBadge" class="px-3 py-1 rounded-full bg-sky-800 text-white font-mono-code font-extrabold text-xs shadow-xs">0%</span>
                 </div>
-                <div class="relative z-10 grid grid-cols-3 gap-2 text-center font-mono-code">
-                    <div class="bg-sky-200/75 border border-sky-300/70 rounded-2xl p-2.5">
-                        <span class="text-[10px] font-sans font-bold text-sky-900 block">Total PO</span>
-                        <strong id="ftPoCount" class="text-base font-black text-sky-950">0</strong>
+                <div class="relative z-10 grid grid-cols-3 gap-2.5 text-center font-mono-code">
+                    <div class="bg-sky-300/45 border border-sky-400/40 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-sky-950 block">Total PO</span>
+                        <strong id="ftPoCount" class="text-base font-black text-slate-900">0</strong>
                     </div>
-                    <div class="bg-cyan-200/75 border border-cyan-300/70 rounded-2xl p-2.5">
-                        <span class="text-[10px] font-sans font-bold text-cyan-900 block">Qty Order</span>
+                    <div class="bg-cyan-300/45 border border-cyan-400/40 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-cyan-950 block">Qty Order</span>
                         <strong id="ftQtyOrder" class="text-base font-black text-cyan-950">0</strong>
                     </div>
-                    <div class="bg-emerald-200/80 border border-emerald-300/70 rounded-2xl p-2.5">
-                        <span class="text-[10px] font-sans font-bold text-emerald-900 block">PO Closed</span>
+                    <div class="bg-emerald-300/50 border border-emerald-400/40 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-emerald-950 block">PO Closed</span>
                         <strong id="ftPoClosed" class="text-base font-black text-emerald-950">0 / 0</strong>
-                        <span id="ftClosedNote" class="text-[9px] font-sans font-extrabold text-amber-800 block mt-0.5 leading-tight"></span>
+                        <span id="ftWaitLeaderNote" class="hidden font-sans text-[9px] font-extrabold text-amber-900 bg-amber-300/80 px-1.5 py-0.5 rounded-full mt-1 inline-block"></span>
                     </div>
                 </div>
                 <div class="relative z-10 space-y-1">
-                    <div class="flex justify-between text-[10px] font-bold text-sky-900">
+                    <div class="flex justify-between text-[10px] font-bold text-sky-950">
                         <span>Progres Prepare Qty</span>
-                        <span id="ftProgressLabel" class="font-mono-code">0 / 0 Pcs</span>
+                        <span id="ftQtyFraction" class="font-mono-code">0 / 0 Pcs</span>
                     </div>
-                    <div class="w-full bg-white/90 rounded-full h-3 overflow-hidden shadow-inner">
+                    <div class="w-full bg-white/80 rounded-full h-3 overflow-hidden p-0.5 shadow-inner">
                         <div id="ftProgressBar" class="bg-gradient-to-r from-sky-700 to-cyan-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
 
-            <div onclick="toggleQuickForwarder('TJU / SENOPATI')" class="relative overflow-hidden cursor-pointer tactile-card rounded-3xl p-5 space-y-3.5 bg-gradient-to-br from-teal-100/95 via-emerald-50/95 to-green-100/90 border-l-4 border-l-teal-700">
-                <div id="tjuWaterFill" class="absolute inset-y-0 left-0 bg-teal-500/15 transition-all duration-500 pointer-events-none" style="width: 0%"></div>
+            <div onclick="toggleQuickForwarder('TJU / SENOPATI')" class="relative overflow-hidden cursor-pointer tactile-card rounded-3xl p-5 space-y-3 bg-gradient-to-br from-teal-200/95 via-emerald-100/90 to-green-200/85 border-l-4 border-l-teal-700">
+                <div id="tjuWaterFill" class="absolute inset-y-0 left-0 bg-teal-500/15 pointer-events-none transition-all duration-500" style="width: 0%"></div>
                 <div class="relative z-10 flex items-center justify-between">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-2xl bg-teal-800 text-white font-black text-xs flex items-center justify-center shadow-sm">TJU</div>
+                        <div class="w-10 h-10 rounded-2xl bg-teal-800 text-white font-black text-xs flex items-center justify-center shadow-xs">TJU</div>
                         <div>
-                            <h2 class="text-sm sm:text-base font-black text-teal-950">TJU / SENOPATI</h2>
-                            <p class="text-[10px] font-mono-code font-semibold text-teal-800">7R03, 7R06, 7R87, 7R10, 7R11</p>
+                            <h2 class="text-sm sm:text-base font-black text-slate-900">TJU / SENOPATI</h2>
+                            <p class="text-[10px] font-mono-code font-semibold text-teal-900">7R03, 7R06, 7R87, 7R10, 7R11</p>
                         </div>
                     </div>
                     <span id="tjuPctBadge" class="px-3 py-1 rounded-full bg-teal-800 text-white font-mono-code font-extrabold text-xs shadow-xs">0%</span>
                 </div>
-                <div class="relative z-10 grid grid-cols-3 gap-2 text-center font-mono-code">
-                    <div class="bg-teal-200/75 border border-teal-300/70 rounded-2xl p-2.5">
-                        <span class="text-[10px] font-sans font-bold text-teal-900 block">Total PO</span>
-                        <strong id="tjuPoCount" class="text-base font-black text-teal-950">0</strong>
+                <div class="relative z-10 grid grid-cols-3 gap-2.5 text-center font-mono-code">
+                    <div class="bg-teal-300/45 border border-teal-400/40 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-teal-950 block">Total PO</span>
+                        <strong id="tjuPoCount" class="text-base font-black text-slate-900">0</strong>
                     </div>
-                    <div class="bg-emerald-200/75 border border-emerald-300/70 rounded-2xl p-2.5">
-                        <span class="text-[10px] font-sans font-bold text-emerald-900 block">Qty Order</span>
+                    <div class="bg-emerald-300/45 border border-emerald-400/40 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-emerald-950 block">Qty Order</span>
                         <strong id="tjuQtyOrder" class="text-base font-black text-emerald-950">0</strong>
                     </div>
-                    <div class="bg-lime-200/80 border border-lime-300/70 rounded-2xl p-2.5">
-                        <span class="text-[10px] font-sans font-bold text-lime-900 block">PO Closed</span>
-                        <strong id="tjuPoClosed" class="text-base font-black text-lime-950">0 / 0</strong>
-                        <span id="tjuClosedNote" class="text-[9px] font-sans font-extrabold text-amber-800 block mt-0.5 leading-tight"></span>
+                    <div class="bg-lime-300/50 border border-lime-500/40 rounded-2xl p-2.5">
+                        <span class="text-[10px] font-sans font-bold text-teal-950 block">PO Closed</span>
+                        <strong id="tjuPoClosed" class="text-base font-black text-teal-950">0 / 0</strong>
+                        <span id="tjuWaitLeaderNote" class="hidden font-sans text-[9px] font-extrabold text-amber-900 bg-amber-300/80 px-1.5 py-0.5 rounded-full mt-1 inline-block"></span>
                     </div>
                 </div>
                 <div class="relative z-10 space-y-1">
-                    <div class="flex justify-between text-[10px] font-bold text-teal-900">
+                    <div class="flex justify-between text-[10px] font-bold text-teal-950">
                         <span>Progres Prepare Qty</span>
-                        <span id="tjuProgressLabel" class="font-mono-code">0 / 0 Pcs</span>
+                        <span id="tjuQtyFraction" class="font-mono-code">0 / 0 Pcs</span>
                     </div>
-                    <div class="w-full bg-white/90 rounded-full h-3 overflow-hidden shadow-inner">
-                        <div id="tjuProgressBar" class="bg-gradient-to-r from-teal-700 to-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    <div class="w-full bg-white/80 rounded-full h-3 overflow-hidden p-0.5 shadow-inner">
+                        <div id="tjuProgressBar" class="bg-gradient-to-r from-teal-700 to-emerald-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
@@ -419,43 +485,43 @@
                     <h3 class="text-sm font-black text-slate-900">Alur Status PO Delivery</h3>
                     <p class="text-xs text-slate-600">OPEN &rarr; IN_PROGRESS &rarr; WAIT_LEADER_CHECK &rarr; CLOSED</p>
                 </div>
-                <span id="poClosedSummaryPill" class="px-3.5 py-1 rounded-full bg-emerald-700 text-white text-xs font-mono-code font-bold shadow-xs">0 / 0 PO Closed</span>
+                <span id="poClosedSummaryPill" class="px-3 py-1 rounded-full bg-emerald-800 text-white text-xs font-mono-code font-bold shadow-xs">0 / 0 PO Closed</span>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div class="tactile-card rounded-2xl p-3.5 bg-gradient-to-br from-rose-200/90 to-rose-100/85 border-l-4 border-l-rose-600">
                     <div class="flex items-center justify-between">
-                        <span class="text-[10px] font-extrabold text-rose-900 uppercase block">1. OPEN</span>
+                        <span class="text-[10px] font-extrabold text-rose-900 uppercase">1. OPEN</span>
                         <span id="pctPoOpen" class="text-[10px] font-mono-code font-bold text-rose-800">0%</span>
                     </div>
-                    <strong id="cntPoOpen" class="text-2xl font-black font-mono-code text-rose-950 mt-0.5 block">0</strong>
+                    <strong id="cntPoOpen" class="text-2xl font-black font-mono-code text-rose-950 block mt-1">0</strong>
                     <span class="text-[10px] text-rose-800">Belum discan</span>
                 </div>
                 <div class="tactile-card rounded-2xl p-3.5 bg-gradient-to-br from-sky-200/90 to-cyan-100/85 border-l-4 border-l-sky-600">
                     <div class="flex items-center justify-between">
-                        <span class="text-[10px] font-extrabold text-sky-900 uppercase block">2. IN PROGRESS</span>
+                        <span class="text-[10px] font-extrabold text-sky-900 uppercase">2. IN PROGRESS</span>
                         <span id="pctPoProg" class="text-[10px] font-mono-code font-bold text-sky-800">0%</span>
                     </div>
-                    <strong id="cntPoProg" class="text-2xl font-black font-mono-code text-sky-950 mt-0.5 block">0</strong>
+                    <strong id="cntPoProg" class="text-2xl font-black font-mono-code text-sky-950 block mt-1">0</strong>
                     <span class="text-[10px] text-sky-800">Sedang disiapkan</span>
                 </div>
                 <div class="tactile-card rounded-2xl p-3.5 bg-gradient-to-br from-amber-200/90 to-yellow-100/85 border-l-4 border-l-amber-500">
                     <div class="flex items-center justify-between">
-                        <span class="text-[10px] font-extrabold text-amber-900 uppercase block">3. WAIT LEADER</span>
+                        <span class="text-[10px] font-extrabold text-amber-900 uppercase">3. WAIT LEADER</span>
                         <span id="pctPoWait" class="text-[10px] font-mono-code font-bold text-amber-800">0%</span>
                     </div>
-                    <strong id="cntPoWait" class="text-2xl font-black font-mono-code text-amber-950 mt-0.5 block">0</strong>
-                    <span class="text-[10px] text-amber-800">Antre cek leader</span>
+                    <strong id="cntPoWait" class="text-2xl font-black font-mono-code text-amber-950 block mt-1">0</strong>
+                    <span class="text-[10px] text-amber-900">Antre cek leader</span>
                 </div>
                 <div class="tactile-card rounded-2xl p-3.5 bg-gradient-to-br from-emerald-200/90 to-teal-100/85 border-l-4 border-l-emerald-600">
                     <div class="flex items-center justify-between">
-                        <span class="text-[10px] font-extrabold text-emerald-900 uppercase block">4. CLOSED</span>
+                        <span class="text-[10px] font-extrabold text-emerald-900 uppercase">4. CLOSED</span>
                         <span id="pctPoClosed" class="text-[10px] font-mono-code font-bold text-emerald-800">0%</span>
                     </div>
-                    <strong id="cntPoClosed" class="text-2xl font-black font-mono-code text-emerald-950 mt-0.5 block">0</strong>
+                    <strong id="cntPoClosed" class="text-2xl font-black font-mono-code text-emerald-950 block mt-1">0</strong>
                     <span class="text-[10px] text-emerald-800">Selesai &amp; approved</span>
                 </div>
             </div>
-            <div class="w-full bg-white/90 rounded-full h-3.5 overflow-hidden flex shadow-inner">
+            <div class="w-full bg-white/80 rounded-full h-3.5 overflow-hidden flex p-0.5 shadow-inner">
                 <div id="segClosed" class="bg-emerald-600 h-full transition-all duration-500" style="width:0%"></div>
                 <div id="segWait" class="bg-amber-500 h-full transition-all duration-500" style="width:0%"></div>
                 <div id="segProg" class="bg-sky-600 h-full transition-all duration-500" style="width:0%"></div>
@@ -633,11 +699,23 @@
     </section>
 
     <!-- ===================================================================== -->
-    <!-- 4. VIEW: ADMIN WORKSPACE (DESKTOP SIDEBAR + MOBILE BOTTOM NAV)        -->
+    <!-- 4. VIEW: ADMIN WORKSPACE (DESKTOP SIDEBAR + MOBILE SUB-TABS)          -->
     <!-- ===================================================================== -->
-    <section id="viewAdmin" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 py-5">
+    <section id="viewAdmin" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-4">
+        <!-- Mobile Sub-Tab Strip -->
+        <div class="md:hidden flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button type="button" data-admin-tab="dashboard" onclick="switchAdminTab('dashboard')" class="admin-nav-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-[#2C4359] text-white">Dashboard</button>
+            <button type="button" data-admin-tab="master" onclick="switchAdminTab('master')" class="admin-nav-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-white/80 text-slate-800">Master Part</button>
+            <button type="button" data-admin-tab="order" onclick="switchAdminTab('order')" class="admin-nav-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-white/80 text-slate-800">Order</button>
+            <button type="button" data-admin-tab="receh" onclick="switchAdminTab('receh')" class="admin-nav-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-white/80 text-slate-800">Receh</button>
+            <button type="button" data-admin-tab="roster" onclick="switchAdminTab('roster')" class="admin-nav-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-white/80 text-slate-800">Roster</button>
+            <button type="button" data-admin-tab="users" onclick="switchAdminTab('users')" class="admin-nav-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-white/80 text-slate-800">Users</button>
+            <button type="button" data-admin-tab="history" onclick="switchAdminTab('history')" class="admin-nav-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-white/80 text-slate-800">History</button>
+            <button type="button" data-admin-tab="settings" onclick="switchAdminTab('settings')" class="admin-nav-btn px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-white/80 text-slate-800">Setting</button>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-            <!-- Sticky Left Sidebar on Desktop -->
+            <!-- Fixed/Sticky Left Sidebar on Desktop -->
             <aside class="hidden md:block md:col-span-3 lg:col-span-2 bg-[#2C4359] text-white rounded-3xl p-3.5 sticky top-20 shadow-lg space-y-1">
                 <div class="px-3 py-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-300">Menu Admin</div>
                 <button type="button" data-admin-tab="dashboard" onclick="switchAdminTab('dashboard')" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 bg-white/15 text-white tactile-btn">
@@ -665,18 +743,6 @@
                     <i data-lucide="sliders" class="w-4 h-4"></i><span>Setting Sistem</span>
                 </button>
             </aside>
-
-            <!-- Mobile Sub-Tab Strip for Admin -->
-            <div class="md:hidden flex gap-1.5 overflow-x-auto pb-1">
-                <button type="button" data-admin-tab="dashboard" onclick="switchAdminTab('dashboard')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-[#2C4359] text-white">Dashboard</button>
-                <button type="button" data-admin-tab="master" onclick="switchAdminTab('master')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Master</button>
-                <button type="button" data-admin-tab="order" onclick="switchAdminTab('order')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Order</button>
-                <button type="button" data-admin-tab="receh" onclick="switchAdminTab('receh')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Receh</button>
-                <button type="button" data-admin-tab="roster" onclick="switchAdminTab('roster')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Roster</button>
-                <button type="button" data-admin-tab="users" onclick="switchAdminTab('users')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Users</button>
-                <button type="button" data-admin-tab="history" onclick="switchAdminTab('history')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">History</button>
-                <button type="button" data-admin-tab="settings" onclick="switchAdminTab('settings')" class="admin-nav-btn px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap bg-white/80 text-slate-800">Setting</button>
-            </div>
 
             <!-- Admin Main Content -->
             <div class="md:col-span-9 lg:col-span-10 space-y-4">
@@ -800,8 +866,8 @@
                             <p class="text-xs text-slate-600">Stok rak receh, penyesuaian stok, return receh, dan bukti foto eviden</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="openReturnRecehModal()" class="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold tactile-btn">+ Return Receh (IN)</button>
-                            <button type="button" onclick="openRecehStockModal()" class="px-3.5 py-2 rounded-xl bg-amber-700 text-white text-xs font-bold tactile-btn">Set / Adjust Rak</button>
+                            <button type="button" onclick="openRecehReturnModal()" class="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold tactile-btn">+ Return Receh (IN)</button>
+                            <button type="button" onclick="openRecehStockModal()" class="px-3.5 py-2 rounded-xl bg-amber-700 text-white text-xs font-bold tactile-btn">+ Inbound / Set Stok</button>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -863,7 +929,7 @@
                     <div class="flex items-center justify-between">
                         <div>
                             <h3 class="text-base font-black text-slate-900">Manajemen Pengguna</h3>
-                            <p class="text-xs text-slate-600">Akun Operator &amp; Leader pada tabel database</p>
+                            <p class="text-xs text-slate-600">Akun Operator, Leader, dan Admin tabel</p>
                         </div>
                         <button type="button" onclick="openUserFormModal()" class="px-3.5 py-2 rounded-xl bg-[#2C4359] text-white text-xs font-bold tactile-btn">+ Tambah User</button>
                     </div>
@@ -917,16 +983,45 @@
                     </div>
                 </div>
 
-                <!-- Setting Sistem -->
-                <div id="adminTabSettings" class="admin-tab-panel hidden tactile-panel rounded-3xl p-5 max-w-xl space-y-4">
-                    <h3 class="text-base font-black text-slate-900">Setting Sistem &amp; Freeze Receh</h3>
-                    <form onsubmit="saveSystemConfigForm(event)" class="space-y-3 text-xs">
+                <!-- Setting Sistem & Masa Tenggang -->
+                <div id="adminTabSettings" class="admin-tab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="tactile-panel rounded-3xl p-5 space-y-4">
+                        <h3 class="text-base font-black text-slate-900">Setting Freeze Receh Leader</h3>
+                        <form onsubmit="saveSystemConfigForm(event)" class="space-y-3 text-xs">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">Durasi Freeze Cek Fisik Part Receh (Detik)</label>
+                                <input type="number" id="cfgFreezeSecInput" min="0" max="600" required class="tactile-card rounded-xl px-4 py-2.5 w-40 font-mono-code font-bold text-slate-900">
+                            </div>
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Konfigurasi</button>
+                        </form>
+                    </div>
+
+                    <div class="tactile-panel rounded-3xl p-5 space-y-4 border-l-4 border-l-amber-500">
                         <div>
-                            <label class="block font-bold text-slate-700 mb-1">Durasi Freeze Cek Fisik Part Receh (Detik)</label>
-                            <input type="number" id="cfgFreezeSecInput" min="0" max="600" required class="tactile-card rounded-xl px-4 py-2.5 w-40 font-mono-code font-bold text-slate-900">
+                            <h3 class="text-base font-black text-slate-900">Setting Pop-Up Masa Tenggang &amp; Penangguhan</h3>
+                            <p class="text-xs text-slate-600">Atur delay kemunculan pop-up dan tanggal/jam jatuh tempo.</p>
                         </div>
-                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Konfigurasi</button>
-                    </form>
+                        <form onsubmit="saveGraceConfigForm(event)" class="space-y-3 text-xs">
+                            <label class="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                                <input type="checkbox" id="cfgGraceEnabledInput" class="rounded w-4 h-4">
+                                <span>Aktifkan Pemberitahuan Masa Tenggang</span>
+                            </label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">Delay Muncul (Detik)</label>
+                                    <input type="number" id="cfgGraceDelayInput" min="0" max="300" required class="w-full tactile-card rounded-xl px-3.5 py-2 font-mono-code font-bold text-slate-900">
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">Tanggal &amp; Jam Jatuh Tempo</label>
+                                    <input type="datetime-local" id="cfgGraceDueInput" required class="w-full tactile-card rounded-xl px-3.5 py-2 font-mono-code font-bold text-slate-900">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-2 pt-1">
+                                <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold tactile-btn">Simpan Jadwal Tenggang</button>
+                                <button type="button" onclick="testShowGraceModalNow()" class="px-3.5 py-2.5 rounded-xl bg-white/85 hover:bg-white text-slate-800 font-bold border border-slate-300/70 tactile-btn">Uji Pop-Up Sekarang</button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -975,6 +1070,13 @@
         const SUPABASE_URL = "https://ohoazyezqvfykexsglut.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_BZpK6Z01-xjfbuL2sSZd7g_fqyamfBe";
 
+        // Konfigurasi Default Masa Tenggang (Juga dapat diubah lewat Admin -> Setting Sistem / Supabase system_config)
+        const DEFAULT_GRACE_CONFIG = {
+            enabled: true,
+            delaySec: 5,
+            dueDateIso: "2026-12-25T23:59:59" // Format YYYY-MM-DDTHH:mm:ss
+        };
+
         const sbClient = (!IS_PREVIEW && SUPABASE_URL.startsWith("http") && window.supabase)
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
@@ -982,7 +1084,7 @@
         const FUJITRANS_CODES = ['7R01', '7R02', '7R05', '7R07', '7R81', '7R82', '7R83', '7R85'];
         const SENOPATI_CODES = ['7R03', '7R06', '7R87', '7R10', '7R11'];
         const ROTATION_CYCLE = [3, 2, 1];
-        const SESSION_STORAGE_KEY = 'mmki_kd_table_user_v1';
+        const SESSION_STORAGE_KEY = 'mmki_kd_active_user_v1';
 
         const STATE = {
             view: 'report',
@@ -997,6 +1099,9 @@
             mutasiReceh: [],
             scanLogs: [],
             freezeSec: 10,
+            graceConfig: { ...DEFAULT_GRACE_CONFIG },
+            graceDismissedDuringGrace: false,
+            graceModalOpen: false,
             opSession: {
                 poOpen: false,
                 poNo: '',
@@ -1020,6 +1125,9 @@
         let freezeBeepId = null;
         let freezeLeft = 0;
         let pendingPhotoDataUrl = null;
+        let deferredInstallPrompt = null;
+        let graceDelayTimerId = null;
+        let graceCountdownIntervalId = null;
 
         function todayIso() {
             const d = new Date();
@@ -1044,12 +1152,12 @@
             const f = String(fwd || classifyForwarder(area)).toUpperCase();
             const suffix = area ? ` (${area})` : '';
             if (f === 'FUJITRANS') {
-                return `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-sky-700 text-white shadow-xs whitespace-nowrap">FUJITRANS${suffix}</span>`;
+                return `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-700 text-white shadow-2xs whitespace-nowrap">FUJITRANS${suffix}</span>`;
             }
             if (f.includes('SENOPATI') || f.includes('TJU')) {
-                return `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-700 text-white shadow-xs whitespace-nowrap">TJU / SENOPATI${suffix}</span>`;
+                return `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-700 text-white shadow-2xs whitespace-nowrap">TJU / SENOPATI${suffix}</span>`;
             }
-            return `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-600 text-white whitespace-nowrap">${area || 'UMUM'}</span>`;
+            return `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-600 text-white whitespace-nowrap">${area || 'UMUM'}</span>`;
         }
 
         function computeShift(baseDateStr, baseShiftNum, weeksOffset = 0) {
@@ -1068,13 +1176,13 @@
             return { num, label: labels[num] || `Shift ${num}` };
         }
 
-        function speakId(text) {
-            if (!STATE.voiceEnabled || !('speechSynthesis' in window)) return;
+        function speakId(text, force = false) {
+            if ((!STATE.voiceEnabled && !force) || !('speechSynthesis' in window)) return;
             try {
                 window.speechSynthesis.cancel();
                 const u = new SpeechSynthesisUtterance(String(text));
                 u.lang = 'id-ID';
-                u.rate = 1.0;
+                u.rate = 0.98;
                 window.speechSynthesis.speak(u);
             } catch (_) {}
         }
@@ -1114,28 +1222,195 @@
         }
 
         // =====================================================================
-        // PWA SERVICE WORKER, MANIFEST & INSTALL PROMPT
+        // GRACE PERIOD / MASA TENGGANG & PENANGGUHAN OTOMATIS
         // =====================================================================
-        let deferredInstallPrompt = null;
+        function getGraceDueTimestamp() {
+            const raw = STATE.graceConfig.dueDateIso || DEFAULT_GRACE_CONFIG.dueDateIso;
+            const ts = Date.parse(raw);
+            return isNaN(ts) ? Date.now() + 86400000 * 7 : ts;
+        }
 
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredInstallPrompt = e;
-            const btn = document.getElementById('btnInstallPwa');
-            if (btn) {
-                btn.classList.remove('hidden');
-                btn.classList.add('flex');
+        function isGraceExpired() {
+            return Date.now() >= getGraceDueTimestamp();
+        }
+
+        function startGracePeriodController() {
+            clearTimeout(graceDelayTimerId);
+            clearInterval(graceCountdownIntervalId);
+
+            if (!STATE.graceConfig.enabled) {
+                document.getElementById('graceModalBackdrop')?.classList.add('hidden');
+                STATE.graceModalOpen = false;
+                return;
             }
-        });
 
-        window.addEventListener('appinstalled', () => {
-            deferredInstallPrompt = null;
-            document.getElementById('btnInstallPwa')?.classList.add('hidden');
-            showToast('Terpasang', 'Aplikasi MMKI-KD berhasil diinstal ke perangkat.', 'success');
-        });
+            // Countdown backend terus berjalan setiap 1 detik
+            graceCountdownIntervalId = setInterval(() => {
+                updateGraceCountdownUI();
+                // Jika awalnya masih masa tenggang & user sudah klik silang, begitu masuk detik jatuh tempo langsung kunci otomatis!
+                if (isGraceExpired() && !STATE.graceModalOpen) {
+                    showGraceModal(true);
+                }
+            }, 1000);
 
-        async function triggerInstallPwa() {
-            if (!deferredInstallPrompt) return;
+            const delayMs = Math.max(0, (Number(STATE.graceConfig.delaySec) || 0) * 1000);
+            graceDelayTimerId = setTimeout(() => {
+                if (!STATE.graceConfig.enabled) return;
+                if (isGraceExpired()) {
+                    showGraceModal(true);
+                } else if (!STATE.graceDismissedDuringGrace) {
+                    showGraceModal(false);
+                }
+            }, delayMs);
+        }
+
+        function updateGraceCountdownUI() {
+            const dueTs = getGraceDueTimestamp();
+            const diff = Math.max(0, dueTs - Date.now());
+            const days = Math.floor(diff / 86400000);
+            const hours = Math.floor((diff % 86400000) / 3600000);
+            const mins = Math.floor((diff % 3600000) / 60000);
+            const secs = Math.floor((diff % 60000) / 1000);
+
+            const elD = document.getElementById('cdDays');
+            const elH = document.getElementById('cdHours');
+            const elM = document.getElementById('cdMins');
+            const elS = document.getElementById('cdSecs');
+            if (elD) elD.textContent = String(days).padStart(2, '0');
+            if (elH) elH.textContent = String(hours).padStart(2, '0');
+            if (elM) elM.textContent = String(mins).padStart(2, '0');
+            if (elS) elS.textContent = String(secs).padStart(2, '0');
+
+            const dueDateObj = new Date(dueTs);
+            const dueFormatted = dueDateObj.toLocaleString('id-ID', {
+                day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+            const dueLabel = document.getElementById('graceDueLabel');
+            if (dueLabel) dueLabel.textContent = `Batas Waktu: ${dueFormatted} WIB`;
+        }
+
+        function showGraceModal(expiredMode) {
+            const backdrop = document.getElementById('graceModalBackdrop');
+            const box = document.getElementById('graceModalBox');
+            const iconWrap = document.getElementById('graceIconWrap');
+            const badge = document.getElementById('graceBadgeLabel');
+            const title = document.getElementById('graceModalTitle');
+            const msg = document.getElementById('graceMessageText');
+            const hint = document.getElementById('graceFooterHint');
+            const panel = document.getElementById('graceCountdownPanel');
+
+            updateGraceCountdownUI();
+
+            if (expiredMode) {
+                box.classList.remove('border-amber-500/80');
+                box.classList.add('border-rose-600');
+                iconWrap.classList.remove('bg-amber-500');
+                iconWrap.classList.add('bg-rose-600');
+                badge.className = 'px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-900 text-[10px] font-black uppercase tracking-wider';
+                badge.textContent = 'Akses Ditangguhkan';
+                title.textContent = '⛔ Aplikasi Ditangguhkan';
+                panel.className = 'rounded-2xl bg-gradient-to-br from-rose-100 via-red-100 to-rose-200 border border-rose-300 p-4 text-center space-y-2';
+                msg.innerHTML = 'Masa tenggang sistem telah berakhir. <strong>Aplikasi ditangguhkan</strong>, silahkan hubungi <strong>Mas Ari</strong> untuk mengaktifkan kembali layanan.';
+                hint.textContent = 'Terkunci • Hubungi Mas Ari';
+                speakId('Aplikasi ditangguhkan, silahkan hubungi mas Ari', true);
+            } else {
+                box.classList.remove('border-rose-600');
+                box.classList.add('border-amber-500/80');
+                iconWrap.classList.remove('bg-rose-600');
+                iconWrap.classList.add('bg-amber-500');
+                title.textContent = 'System Dalam Masa Tenggang';
+                panel.className = 'rounded-2xl bg-gradient-to-br from-amber-100/95 via-orange-100/90 to-rose-100/90 border border-amber-300/80 p-4 text-center space-y-2';
+                msg.innerHTML = 'Segera komunikasi dengan <strong>Mas Ari</strong>. Selanjutnya untuk melanjutkan silahkan klik tanda silang (<span class="font-bold">×</span>) di pojok kanan atas untuk menutup pemberitahuan ini.';
+                speakId('Aplikasi dalam masa Tenggang ,Segera komunikasi dengan Mas Ari sebelum permanen ditutup !. Selanjutnya untuk melanjutkan silahkan klik tanda silang untuk menutup pemberitahuan ini.', true);
+            }
+
+            backdrop.classList.remove('hidden');
+            STATE.graceModalOpen = true;
+            lucide.createIcons();
+        }
+
+        function replayGraceVoice() {
+            if (isGraceExpired()) {
+                speakId('Aplikasi ditangguhkan, silahkan hubungi mas Ari', true);
+            } else {
+                speakId('Aplikasi dalam masa Tenggang ,Segera komunikasi dengan Mas Ari sebelum permanen ditutup !. Selanjutnya untuk melanjutkan silahkan klik tanda silang untuk menutup pemberitahuan ini.', true);
+            }
+        }
+
+        function attemptCloseGraceModal() {
+            const box = document.getElementById('graceModalBox');
+            if (isGraceExpired()) {
+                // Tidak bisa ditutup: tetap tampilkan ulang, getarkan kotak, dan bunyikan suara penangguhan
+                box.classList.remove('shake-box');
+                void box.offsetWidth;
+                box.classList.add('shake-box');
+                showGraceModal(true);
+                return;
+            }
+            // Dalam masa tenggang: tutup pop-up agar user bisa lanjut memakai aplikasi, countdown backend tetap jalan
+            document.getElementById('graceModalBackdrop')?.classList.add('hidden');
+            STATE.graceModalOpen = false;
+            STATE.graceDismissedDuringGrace = true;
+        }
+
+        function handleGraceBackdropClick(e) {
+            if (e.target.id === 'graceModalBackdrop' && isGraceExpired()) {
+                attemptCloseGraceModal();
+            }
+        }
+
+        function testShowGraceModalNow() {
+            STATE.graceDismissedDuringGrace = false;
+            showGraceModal(isGraceExpired());
+        }
+
+        // =====================================================================
+        // PWA SERVICE WORKER & INSTALL PROMPT
+        // =====================================================================
+        function registerPwaSupport() {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                const btn = document.getElementById('btnInstallPwa');
+                if (btn) {
+                    btn.classList.remove('hidden');
+                    btn.classList.add('flex');
+                }
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                document.getElementById('btnInstallPwa')?.classList.add('hidden');
+                showToast('Terpasang', 'Aplikasi MMKI-KD berhasil diinstal ke perangkat.', 'success');
+            });
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js')
+                    .then((reg) => {
+                        reg.update().catch(() => {});
+                    })
+                    .catch(() => {
+                        const swCode = `
+                            const CACHE_NAME = 'mmki-kd-v2';
+                            self.addEventListener('install', (e) => self.skipWaiting());
+                            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+                            self.addEventListener('fetch', (e) => {
+                                if (e.request.method !== 'GET') return;
+                                e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+                            });
+                        `;
+                        const blob = new Blob([swCode], { type: 'application/javascript' });
+                        const swUrl = URL.createObjectURL(blob);
+                        navigator.serviceWorker.register(swUrl).catch(() => {});
+                    });
+            }
+        }
+
+        async function triggerPwaInstall() {
+            if (!deferredInstallPrompt) {
+                showToast('Install PWA', 'Gunakan menu browser (⋮) lalu pilih "Install App / Tambahkan ke Layar Utama".');
+                return;
+            }
             deferredInstallPrompt.prompt();
             const { outcome } = await deferredInstallPrompt.userChoice;
             if (outcome === 'accepted') {
@@ -1144,69 +1419,94 @@
             }
         }
 
-        function setupPwaStandalone() {
-            // 1. Jika dibuka langsung sebagai file lokal (file://), gunakan Data URI manifest
-            if (window.location.protocol === 'file:') {
-                const manifestObj = {
-                    name: 'MMKI-KD Prepare Report & Poka-Yoke',
-                    short_name: 'MMKI-KD',
-                    start_url: '.',
-                    display: 'standalone',
-                    background_color: '#CBD5E1',
-                    theme_color: '#334E68'
-                };
-                const link = document.getElementById('pwaManifestLink');
-                if (link) link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
-                return;
-            }
+        // =====================================================================
+        // SESSION PERSISTENCE
+        // =====================================================================
+        function saveLocalSession(userObj) {
+            try {
+                if (userObj) localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(userObj));
+                else localStorage.removeItem(SESSION_STORAGE_KEY);
+            } catch (_) {}
+        }
 
-            // 2. Daftarkan ./sw.js asli dari repo GitHub jika tersedia, atau fallback dinamis
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('./sw.js', { scope: './' })
-                    .then((reg) => reg.update().catch(() => {}))
-                    .catch(() => {
-                        try {
-                            const swCode = `
-                                self.addEventListener('install', e => self.skipWaiting());
-                                self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-                                self.addEventListener('fetch', e => {});
-                            `;
-                            const blob = new Blob([swCode], { type: 'application/javascript' });
-                            navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
-                        } catch (_) {}
-                    });
+        function restoreLocalSession() {
+            try {
+                const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+                if (!raw) return null;
+                return JSON.parse(raw);
+            } catch (_) {
+                return null;
             }
         }
 
         // =====================================================================
-        // DATA SYNCHRONIZATION
+        // SEED DATA MINIMALIS (HANYA DIPAKAI SAAT IS_PREVIEW = true)
         // =====================================================================
         function loadPreviewDummyData() {
             const t = todayIso();
+            STATE.freezeSec = 10;
             STATE.masterParts = [
                 { id: 1, id_inventory: '501096', part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', snp: 12 },
-                { id: 2, id_inventory: '501102', part_no: '1375B077', part_name: 'RESERVOIR ASSY, WATER', snp: 20 }
+                { id: 2, id_inventory: '500953S', part_no: '1375B077', part_name: 'RESERVOIR ASSY, WATER', snp: 20 }
             ];
             STATE.orders = [
-                { id: 1, delivery_date: t, po_no: '2004560523', part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', qty_order: 28, snp: 12, total_kanban: 3, scanned_kanban: 0, status: 'OPEN', leader_check: 'PENDING', item_line: '00010', receiving_area: '7R01', forwarder: 'FUJITRANS' },
-                { id: 2, delivery_date: t, po_no: '2004560524', part_no: '1375B077', part_name: 'RESERVOIR ASSY, WATER', qty_order: 40, snp: 20, total_kanban: 2, scanned_kanban: 0, status: 'OPEN', leader_check: 'PENDING', item_line: '00010', receiving_area: '7R03', forwarder: 'TJU / SENOPATI' }
+                {
+                    id: 1,
+                    delivery_date: t,
+                    po_no: '2004560523',
+                    part_no: '1375A924',
+                    part_name: 'TANK ASSY, CONDENSER',
+                    qty_order: 28,
+                    snp: 12,
+                    total_kanban: 3,
+                    scanned_kanban: 3,
+                    status: 'WAIT_LEADER_CHECK',
+                    leader_check: 'PENDING',
+                    item_line: '00010',
+                    receiving_area: '7R01',
+                    forwarder: 'FUJITRANS'
+                },
+                {
+                    id: 2,
+                    delivery_date: t,
+                    po_no: '2004560524',
+                    part_no: '1375B077',
+                    part_name: 'RESERVOIR ASSY, WATER',
+                    qty_order: 40,
+                    snp: 20,
+                    total_kanban: 2,
+                    scanned_kanban: 0,
+                    status: 'OPEN',
+                    leader_check: 'PENDING',
+                    item_line: '00010',
+                    receiving_area: '7R03',
+                    forwarder: 'TJU / SENOPATI'
+                }
             ];
             STATE.users = [
                 { id: 1, username: 'OP001', pin_or_password: '', full_name: 'Ahmad Fauzi', role: 'OPERATOR', shift: 'Shift 1 (Pagi)', is_active: true },
-                { id: 2, username: 'LDR001', pin_or_password: '', full_name: 'Sunaryo', role: 'LEADER', shift: 'All Shift', is_active: true },
-                { id: 3, username: 'ADMIN', pin_or_password: 'admin123', full_name: 'Administrator', role: 'ADMIN', shift: 'All Shift', is_active: true }
+                { id: 2, username: 'LDR001', pin_or_password: '', full_name: 'Sunaryo', role: 'LEADER', shift: 'All Shift', is_active: true }
             ];
             STATE.rosters = [
-                { id: 1, username: 'OP001', base_date: t, base_shift: 1, note: 'Default' }
+                { id: 1, username: 'OP001', base_date: t, base_shift: 1, note: 'Preview' }
             ];
             STATE.stockReceh = [
-                { id: 1, part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', lokasi_rak: 'RAK-R01-A', stock_qty: 16, satuan: 'PCS' }
+                { id: 1, part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', lokasi_rak: 'RAK-R01-A', stock_qty: 12, satuan: 'PCS', last_update: t }
+            ];
+            STATE.mutasiReceh = [
+                { id: 1, created_at: `${t} 08:15:00`, part_no: '1375A924', mutation_type: 'IN', qty: 12, po_ref: 'INBOUND', pic: 'OP001', note: 'Stok awal rak receh', photo_url: '' }
+            ];
+            STATE.scanLogs = [
+                { id: 1, created_at: `${t} 08:30:00`, operator_nik: 'OP001', po_no: '2004560523', part_no: '1375A924', kanban_barcode: '1375A924', qr_label: '501096PAKINGRECEH', status_match: 'MATCH (+1 COUNT)', remark: 'MATCH RECEH (4 pcs)', photo_url: '' }
             ];
         }
 
+        // =====================================================================
+        // SUPABASE DATA LAYER (100% AKTIF SAAT IS_PREVIEW = false)
+        // =====================================================================
         async function syncAllData(notify = false) {
             if (IS_PREVIEW) {
-                if (!STATE.masterParts.length) loadPreviewDummyData();
+                loadPreviewDummyData();
                 refreshCurrentView();
                 if (notify) showToast('Preview Sync', 'Data memori lokal diperbarui.');
                 return;
@@ -1222,7 +1522,7 @@
                     sbClient.from('app_users').select('*').order('id', { ascending: true }),
                     sbClient.from('roster_shifts').select('*').order('id', { ascending: true }),
                     sbClient.from('stock_receh').select('*').order('part_no', { ascending: true }),
-                    sbClient.from('mutasi_receh').select('*').order('created_at', { ascending: false }).limit(100),
+                    sbClient.from('mutasi_receh').select('*').order('created_at', { ascending: false }).limit(150),
                     sbClient.from('scan_logs').select('*').order('created_at', { ascending: false }).limit(500),
                     sbClient.from('system_config').select('*')
                 ]);
@@ -1245,10 +1545,23 @@
                 STATE.mutasiReceh = mrRes.data || [];
                 STATE.scanLogs = logRes.data || [];
 
-                const freezeCfg = (cfgRes.data || []).find(c => c.config_key === 'LEADER_RECEH_FREEZE_SEC');
+                const cfgs = cfgRes.data || [];
+                const freezeCfg = cfgs.find(c => c.config_key === 'LEADER_RECEH_FREEZE_SEC');
                 if (freezeCfg) {
                     const parsed = parseInt(freezeCfg.config_value, 10);
                     if (!isNaN(parsed) && parsed >= 0) STATE.freezeSec = parsed;
+                }
+
+                const graceEn = cfgs.find(c => c.config_key === 'GRACE_ENABLED');
+                const graceDelay = cfgs.find(c => c.config_key === 'GRACE_DELAY_SEC');
+                const graceDue = cfgs.find(c => c.config_key === 'GRACE_DUE_DATE');
+                if (graceEn) STATE.graceConfig.enabled = String(graceEn.config_value).toLowerCase() === 'true';
+                if (graceDelay) {
+                    const d = parseInt(graceDelay.config_value, 10);
+                    if (!isNaN(d) && d >= 0) STATE.graceConfig.delaySec = d;
+                }
+                if (graceDue && graceDue.config_value) {
+                    STATE.graceConfig.dueDateIso = String(graceDue.config_value).trim();
                 }
 
                 refreshCurrentView();
@@ -1259,7 +1572,7 @@
         }
 
         // =====================================================================
-        // AUTHENTICATION (HYBRID: SUPABASE AUTH FOR ADMIN, TABLE FOR USER)
+        // AUTHENTICATION (ADMIN PASSWORD + OPERATOR/LEADER NIK ONLY)
         // =====================================================================
         function toggleAccessMenu() {
             document.getElementById('accessDropdownMenu')?.classList.toggle('hidden');
@@ -1295,6 +1608,7 @@
                 ADMIN: { authType: 'SUPABASE_AUTH', username: 'ADMIN', name: 'Admin Preview', role: 'ADMIN', shift: 'All Shift' }
             };
             STATE.currentUser = userMap[role];
+            saveLocalSession(STATE.currentUser);
             updateUserHeader();
             navigateTo(role.toLowerCase());
             showToast('Preview Login', `Masuk sebagai ${STATE.currentUser.name} (${role})`, 'success');
@@ -1308,11 +1622,11 @@
                         <div>
                             <span class="px-2.5 py-0.5 rounded-full bg-[#2C4359] text-white text-[10px] font-extrabold uppercase">Admin Access</span>
                             <h3 class="text-base font-black text-slate-900 mt-1.5">Login Administrator</h3>
-                            <p class="text-slate-600">Masukkan Username/NIK Admin (tabel app_users) atau Email Supabase Auth.</p>
+                            <p class="text-slate-600">Masukkan Username/NIK Admin atau Email &amp; Password.</p>
                         </div>
                         <div>
-                            <label class="block font-bold text-slate-700 mb-1">Username / NIK / Email Admin</label>
-                            <input type="text" id="admLoginEmail" required placeholder="K00484 / admin / admin@domain.com" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono-code text-slate-900 focus:outline-none">
+                            <label class="block font-bold text-slate-700 mb-1">Username / NIK atau Email</label>
+                            <input type="text" id="admLoginEmail" required placeholder="K00484 / admin" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 text-slate-900 focus:outline-none">
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">Password</label>
@@ -1325,13 +1639,13 @@
                 openModal(`
                     <form onsubmit="submitTableUserLogin(event, '${role}')" class="space-y-4 text-xs">
                         <div>
-                            <span class="px-2.5 py-0.5 rounded-full bg-cyan-900 text-white text-[10px] font-extrabold uppercase">Tabel ${role}</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-cyan-900 text-white text-[10px] font-extrabold uppercase">Portal ${role}</span>
                             <h3 class="text-base font-black text-slate-900 mt-1.5">Login ${role}</h3>
-                            <p class="text-slate-600">Masukkan Username / NIK yang terdaftar di database.</p>
+                            <p class="text-slate-600">Masukkan Username / NIK yang terdaftar (tanpa password).</p>
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">Username / NIK</label>
-                            <input type="text" id="tblUserId" required placeholder="${role === 'LEADER' ? 'LDR001' : 'OP001'}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono-code uppercase text-slate-900 focus:outline-none">
+                            <input type="text" id="tblUserId" required autofocus placeholder="${role === 'LEADER' ? 'LDR001' : 'K00205'}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono-code uppercase text-slate-900 focus:outline-none">
                         </div>
                         <button type="submit" id="btnTblLoginSubmit" class="w-full py-2.5 rounded-xl bg-cyan-900 hover:bg-cyan-950 text-white font-extrabold tactile-btn">Masuk ${role}</button>
                     </form>
@@ -1346,7 +1660,8 @@
             const btn = document.getElementById('btnAdmLoginSubmit');
 
             if (IS_PREVIEW) {
-                STATE.currentUser = { authType: 'TABLE_USER', username: identifier, name: 'Administrator', role: 'ADMIN', shift: 'All Shift' };
+                STATE.currentUser = { authType: 'SUPABASE_AUTH', username: identifier, name: 'Administrator', role: 'ADMIN', shift: 'All Shift' };
+                saveLocalSession(STATE.currentUser);
                 closeAppModal();
                 updateUserHeader();
                 navigateTo('admin');
@@ -1360,56 +1675,56 @@
             btn.disabled = true;
             btn.textContent = 'Memverifikasi...';
             try {
-                // 1. Jika input mengandung '@', coba Supabase Auth terlebih dahulu
-                if (identifier.includes('@')) {
-                    const { data, error } = await sbClient.auth.signInWithPassword({ email: identifier, password });
-                    if (error) throw error;
-                    localStorage.removeItem(SESSION_STORAGE_KEY);
+                // 1. Jika bukan format email (atau tidak ditemukan di Supabase Auth), cek tabel app_users (role ADMIN)
+                if (!identifier.includes('@')) {
+                    const { data: tblAdmin, error: tblErr } = await sbClient
+                        .from('app_users')
+                        .select('*')
+                        .ilike('username', identifier)
+                        .eq('is_active', true)
+                        .maybeSingle();
+
+                    if (tblErr) throw tblErr;
+                    if (!tblAdmin) {
+                        throw new Error(`Username Admin "${identifier}" tidak ditemukan atau tidak aktif.`);
+                    }
+                    if (String(tblAdmin.role).toUpperCase() !== 'ADMIN') {
+                        throw new Error(`Akun "${identifier}" ber-role ${tblAdmin.role}, bukan ADMIN.`);
+                    }
+                    if (tblAdmin.pin_or_password && String(tblAdmin.pin_or_password) !== String(password)) {
+                        throw new Error('Password Admin tidak sesuai.');
+                    }
+
                     STATE.currentUser = {
-                        authType: 'SUPABASE_AUTH',
-                        username: data.user?.email || identifier,
-                        name: data.user?.email || 'Administrator',
+                        authType: 'TABLE_USER',
+                        username: tblAdmin.username,
+                        name: tblAdmin.full_name || tblAdmin.username,
                         role: 'ADMIN',
-                        shift: 'All Shift'
+                        shift: tblAdmin.shift || 'All Shift'
                     };
+                    saveLocalSession(STATE.currentUser);
                     closeAppModal();
                     updateUserHeader();
                     navigateTo('admin');
-                    showToast('Berhasil Masuk', 'Sesi Admin Supabase Auth aktif.', 'success');
+                    showToast('Berhasil Masuk', `Selamat datang, ${STATE.currentUser.name}.`, 'success');
                     return;
                 }
 
-                // 2. Cek ke tabel app_users untuk Username/NIK ber-role ADMIN
-                const { data: tblUser, error: tblErr } = await sbClient
-                    .from('app_users')
-                    .select('*')
-                    .ilike('username', identifier)
-                    .eq('is_active', true)
-                    .maybeSingle();
-
-                if (tblErr) throw tblErr;
-                if (!tblUser) {
-                    throw new Error(`Username/NIK "${identifier}" tidak ditemukan di tabel app_users.`);
-                }
-                if (String(tblUser.role).toUpperCase() !== 'ADMIN') {
-                    throw new Error(`Akun "${tblUser.username}" ber-role ${tblUser.role}, bukan ADMIN.`);
-                }
-                if (tblUser.pin_or_password && String(tblUser.pin_or_password) !== String(password)) {
-                    throw new Error('Password Admin tidak sesuai.');
-                }
-
+                // 2. Jika format email, gunakan Supabase Auth
+                const { data, error } = await sbClient.auth.signInWithPassword({ email: identifier, password });
+                if (error) throw error;
                 STATE.currentUser = {
-                    authType: 'TABLE_USER',
-                    username: tblUser.username,
-                    name: tblUser.full_name || tblUser.username,
+                    authType: 'SUPABASE_AUTH',
+                    username: data.user?.email || identifier,
+                    name: data.user?.email || 'Administrator',
                     role: 'ADMIN',
-                    shift: tblUser.shift || 'All Shift'
+                    shift: 'All Shift'
                 };
-                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(STATE.currentUser));
+                saveLocalSession(STATE.currentUser);
                 closeAppModal();
                 updateUserHeader();
                 navigateTo('admin');
-                showToast('Berhasil Masuk', `Selamat datang, ${STATE.currentUser.name} (ADMIN).`, 'success');
+                showToast('Berhasil Masuk', 'Sesi Admin aktif.', 'success');
             } catch (err) {
                 showToast('Login Gagal', err.message || 'Kredensial Admin tidak valid.', 'error');
             } finally {
@@ -1436,6 +1751,7 @@
                     role: found.role,
                     shift: found.shift
                 };
+                saveLocalSession(STATE.currentUser);
                 closeAppModal();
                 updateUserHeader();
                 navigateTo(expectedRole.toLowerCase());
@@ -1478,7 +1794,7 @@
                     role: String(data.role).toUpperCase(),
                     shift: shiftLabel
                 };
-                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(STATE.currentUser));
+                saveLocalSession(STATE.currentUser);
                 closeAppModal();
                 updateUserHeader();
                 navigateTo(expectedRole.toLowerCase());
@@ -1496,8 +1812,8 @@
             if (!IS_PREVIEW && sbClient && STATE.currentUser?.authType === 'SUPABASE_AUTH') {
                 await sbClient.auth.signOut().catch(() => {});
             }
-            localStorage.removeItem(SESSION_STORAGE_KEY);
             STATE.currentUser = null;
+            saveLocalSession(null);
             resetOperatorStation();
             resetLeaderStation();
             updateUserHeader();
@@ -1641,49 +1957,45 @@
 
             document.getElementById('ftPoCount').textContent = ftPo;
             document.getElementById('ftQtyOrder').textContent = ftQty.toLocaleString();
-            const ftClosedColor = (ftPo > 0 && ftClosed >= ftPo) ? 'text-emerald-800' : 'text-rose-600';
-            document.getElementById('ftPoClosed').innerHTML = `<span class="${ftClosedColor}">${ftClosed}</span> / ${ftPo}`;
-            const ftNoteEl = document.getElementById('ftClosedNote');
-            if (ftNoteEl) {
-                if (ftPo > 0 && ftClosed >= ftPo) {
-                    ftNoteEl.className = 'text-[9px] font-sans font-extrabold text-emerald-800 block mt-0.5 leading-tight';
-                    ftNoteEl.textContent = '✓ Approved Leader';
-                } else if (ftWait > 0) {
-                    ftNoteEl.className = 'text-[9px] font-sans font-extrabold text-amber-800 block mt-0.5 leading-tight';
-                    ftNoteEl.textContent = `⏳ ${ftWait} Wait Leader Check`;
+            const ftClosedFull = ftPo > 0 && ftClosed === ftPo;
+            document.getElementById('ftPoClosed').innerHTML = `<span class="${ftClosedFull ? 'text-emerald-800' : 'text-rose-600'}">${ftClosed}</span> / ${ftPo}`;
+            const ftWaitEl = document.getElementById('ftWaitLeaderNote');
+            if (ftWaitEl) {
+                if (ftWait > 0) {
+                    ftWaitEl.textContent = `⏳ ${ftWait} Wait Leader Check`;
+                    ftWaitEl.classList.remove('hidden');
+                } else if (ftClosedFull) {
+                    ftWaitEl.textContent = `✓ Approved Leader`;
+                    ftWaitEl.className = 'font-sans text-[9px] font-extrabold text-emerald-950 bg-emerald-400/60 px-1.5 py-0.5 rounded-full mt-1 inline-block';
                 } else {
-                    ftNoteEl.textContent = '';
+                    ftWaitEl.classList.add('hidden');
                 }
             }
             document.getElementById('ftPctBadge').textContent = `${ftPct}%`;
+            document.getElementById('ftQtyFraction').innerHTML = `<span class="${ftPrep >= ftQty && ftQty > 0 ? 'text-emerald-800' : 'text-rose-600'}">${ftPrep.toLocaleString()}</span> / ${ftQty.toLocaleString()} Pcs`;
             document.getElementById('ftProgressBar').style.width = `${ftPct}%`;
-            const ftPrepColor = (ftQty > 0 && ftPrep >= ftQty) ? 'text-emerald-800' : 'text-rose-600';
-            document.getElementById('ftProgressLabel').innerHTML = `<span class="${ftPrepColor}">${ftPrep.toLocaleString()}</span> / ${ftQty.toLocaleString()} Pcs`;
-            const ftWater = document.getElementById('ftWaterFill');
-            if (ftWater) ftWater.style.width = `${ftPct}%`;
+            document.getElementById('ftWaterFill').style.width = `${ftPct}%`;
 
             document.getElementById('tjuPoCount').textContent = tjuPo;
             document.getElementById('tjuQtyOrder').textContent = tjuQty.toLocaleString();
-            const tjuClosedColor = (tjuPo > 0 && tjuClosed >= tjuPo) ? 'text-emerald-800' : 'text-rose-600';
-            document.getElementById('tjuPoClosed').innerHTML = `<span class="${tjuClosedColor}">${tjuClosed}</span> / ${tjuPo}`;
-            const tjuNoteEl = document.getElementById('tjuClosedNote');
-            if (tjuNoteEl) {
-                if (tjuPo > 0 && tjuClosed >= tjuPo) {
-                    tjuNoteEl.className = 'text-[9px] font-sans font-extrabold text-emerald-800 block mt-0.5 leading-tight';
-                    tjuNoteEl.textContent = '✓ Approved Leader';
-                } else if (tjuWait > 0) {
-                    tjuNoteEl.className = 'text-[9px] font-sans font-extrabold text-amber-800 block mt-0.5 leading-tight';
-                    tjuNoteEl.textContent = `⏳ ${tjuWait} Wait Leader Check`;
+            const tjuClosedFull = tjuPo > 0 && tjuClosed === tjuPo;
+            document.getElementById('tjuPoClosed').innerHTML = `<span class="${tjuClosedFull ? 'text-emerald-800' : 'text-rose-600'}">${tjuClosed}</span> / ${tjuPo}`;
+            const tjuWaitEl = document.getElementById('tjuWaitLeaderNote');
+            if (tjuWaitEl) {
+                if (tjuWait > 0) {
+                    tjuWaitEl.textContent = `⏳ ${tjuWait} Wait Leader Check`;
+                    tjuWaitEl.classList.remove('hidden');
+                } else if (tjuClosedFull) {
+                    tjuWaitEl.textContent = `✓ Approved Leader`;
+                    tjuWaitEl.className = 'font-sans text-[9px] font-extrabold text-emerald-950 bg-emerald-400/60 px-1.5 py-0.5 rounded-full mt-1 inline-block';
                 } else {
-                    tjuNoteEl.textContent = '';
+                    tjuWaitEl.classList.add('hidden');
                 }
             }
             document.getElementById('tjuPctBadge').textContent = `${tjuPct}%`;
+            document.getElementById('tjuQtyFraction').innerHTML = `<span class="${tjuPrep >= tjuQty && tjuQty > 0 ? 'text-emerald-800' : 'text-rose-600'}">${tjuPrep.toLocaleString()}</span> / ${tjuQty.toLocaleString()} Pcs`;
             document.getElementById('tjuProgressBar').style.width = `${tjuPct}%`;
-            const tjuPrepColor = (tjuQty > 0 && tjuPrep >= tjuQty) ? 'text-emerald-800' : 'text-rose-600';
-            document.getElementById('tjuProgressLabel').innerHTML = `<span class="${tjuPrepColor}">${tjuPrep.toLocaleString()}</span> / ${tjuQty.toLocaleString()} Pcs`;
-            const tjuWater = document.getElementById('tjuWaterFill');
-            if (tjuWater) tjuWater.style.width = `${tjuPct}%`;
+            document.getElementById('tjuWaterFill').style.width = `${tjuPct}%`;
 
             const items = filteredGroups.flatMap(g => g.items);
             const totalQty = items.reduce((s, r) => s + (Number(r.qty_order) || 0), 0);
@@ -1701,16 +2013,14 @@
             document.getElementById('kpiTotalPo').textContent = filteredGroups.length;
             document.getElementById('kpiTotalItems').textContent = items.length;
             document.getElementById('kpiTotalQty').textContent = totalQty.toLocaleString();
-            const achColor = (totalQty > 0 && prepQty >= totalQty) ? 'text-emerald-700' : 'text-rose-600';
-            const kpiPctEl = document.getElementById('kpiAchPct');
-            kpiPctEl.textContent = `${achPct}%`;
-            kpiPctEl.className = `text-2xl sm:text-3xl font-black font-mono-code ${achColor} mt-1`;
-            document.getElementById('kpiAchSub').innerHTML = `<span class="${achColor} font-extrabold">${prepQty.toLocaleString()}</span> / ${totalQty.toLocaleString()} Pcs`;
-            const kpiBar = document.getElementById('kpiAchProgressBar');
-            if (kpiBar) kpiBar.style.width = `${achPct}%`;
-            const kpiFillBg = document.getElementById('kpiAchFillBg');
-            if (kpiFillBg) kpiFillBg.style.width = `${achPct}%`;
-            document.getElementById('lblPreparedSum').innerHTML = `<span class="${achColor}">${prepQty.toLocaleString()}</span> Prepared`;
+            const achFull = totalQty > 0 && prepQty >= totalQty;
+            const kpiAchPctEl = document.getElementById('kpiAchPct');
+            kpiAchPctEl.textContent = `${achPct}%`;
+            kpiAchPctEl.className = `text-2xl sm:text-3xl font-black font-mono-code mt-1 ${achFull ? 'text-emerald-700' : 'text-rose-600'}`;
+            document.getElementById('kpiAchSub').innerHTML = `<span class="${achFull ? 'text-emerald-700' : 'text-rose-600'}">${prepQty.toLocaleString()}</span> / ${totalQty.toLocaleString()} Pcs`;
+            document.getElementById('kpiAchBar').style.width = `${achPct}%`;
+            document.getElementById('kpiAchWaterFill').style.width = `${achPct}%`;
+            document.getElementById('lblPreparedSum').textContent = `${prepQty.toLocaleString()} Prepared`;
             document.getElementById('lblOutstandingSum').textContent = `${remQty.toLocaleString()} Sisa`;
 
             const cOpen = filteredGroups.filter(p => p.status === 'OPEN').length;
@@ -1719,44 +2029,38 @@
             const cClosed = filteredGroups.filter(p => p.status === 'CLOSED').length;
             const gLen = filteredGroups.length;
 
-            const kpiNoteEl = document.getElementById('kpiAchStatusNote');
-            if (kpiNoteEl) {
-                if (gLen > 0 && cClosed >= gLen) {
-                    kpiNoteEl.className = 'text-[10px] font-sans font-bold text-emerald-800 block mt-0.5';
-                    kpiNoteEl.textContent = '✓ Semua PO Closed & Approved';
-                } else if (cWait > 0) {
-                    kpiNoteEl.className = 'text-[10px] font-sans font-bold text-amber-800 block mt-0.5';
-                    kpiNoteEl.textContent = `⏳ ${cWait} PO Prepare Selesai • Wait Leader Check`;
+            const kpiWaitNote = document.getElementById('kpiAchWaitNote');
+            if (kpiWaitNote) {
+                if (cWait > 0) {
+                    kpiWaitNote.textContent = `⏳ ${cWait} PO Prepare Selesai • Wait Leader Check`;
+                    kpiWaitNote.classList.remove('hidden');
                 } else {
-                    kpiNoteEl.textContent = '';
+                    kpiWaitNote.classList.add('hidden');
                 }
             }
+
+            const pctOpen = gLen > 0 ? Math.round((cOpen / gLen) * 100) : 0;
+            const pctProg = gLen > 0 ? Math.round((cProg / gLen) * 100) : 0;
+            const pctWait = gLen > 0 ? Math.round((cWait / gLen) * 100) : 0;
+            const pctClosed = gLen > 0 ? Math.round((cClosed / gLen) * 100) : 0;
 
             document.getElementById('cntPoOpen').textContent = cOpen;
             document.getElementById('cntPoProg').textContent = cProg;
             document.getElementById('cntPoWait').textContent = cWait;
             document.getElementById('cntPoClosed').textContent = cClosed;
-            document.getElementById('poClosedSummaryPill').textContent = `${cClosed} / ${gLen} PO Closed`;
 
-            const pOpen = gLen > 0 ? Math.round((cOpen / gLen) * 100) : 0;
-            const pProg = gLen > 0 ? Math.round((cProg / gLen) * 100) : 0;
-            const pWait = gLen > 0 ? Math.round((cWait / gLen) * 100) : 0;
-            const pClosed = gLen > 0 ? Math.round((cClosed / gLen) * 100) : 0;
-            document.getElementById('pctPoOpen').textContent = `${pOpen}%`;
-            document.getElementById('pctPoProg').textContent = `${pProg}%`;
-            document.getElementById('pctPoWait').textContent = `${pWait}%`;
-            document.getElementById('pctPoClosed').textContent = `${pClosed}%`;
+            document.getElementById('pctPoOpen').textContent = `${pctOpen}%`;
+            document.getElementById('pctPoProg').textContent = `${pctProg}%`;
+            document.getElementById('pctPoWait').textContent = `${pctWait}%`;
+            document.getElementById('pctPoClosed').textContent = `${pctClosed}%`;
+
+            document.getElementById('poClosedSummaryPill').textContent = `${cClosed} / ${gLen} PO Closed`;
 
             if (gLen > 0) {
                 document.getElementById('segClosed').style.width = `${(cClosed / gLen) * 100}%`;
                 document.getElementById('segWait').style.width = `${(cWait / gLen) * 100}%`;
                 document.getElementById('segProg').style.width = `${(cProg / gLen) * 100}%`;
                 document.getElementById('segOpen').style.width = `${(cOpen / gLen) * 100}%`;
-            } else {
-                document.getElementById('segClosed').style.width = '0%';
-                document.getElementById('segWait').style.width = '0%';
-                document.getElementById('segProg').style.width = '0%';
-                document.getElementById('segOpen').style.width = '100%';
             }
 
             const tbody = document.getElementById('reportOrderTableBody');
@@ -1765,15 +2069,14 @@
             } else {
                 tbody.innerHTML = filteredGroups.flatMap(po => po.items.map(it => {
                     const stColor = po.status === 'CLOSED'
-                        ? 'bg-teal-800/15 text-teal-950'
+                        ? 'bg-emerald-600 text-white'
                         : po.status === 'WAIT_LEADER_CHECK'
-                            ? 'bg-amber-500/20 text-amber-950'
+                            ? 'bg-amber-500 text-slate-950'
                             : po.status === 'IN_PROGRESS'
-                                ? 'bg-cyan-800/15 text-cyan-950'
-                                : 'bg-rose-500/15 text-rose-900';
+                                ? 'bg-sky-600 text-white'
+                                : 'bg-rose-600 text-white';
                     const ldrText = po.status === 'CLOSED' ? 'APPROVED' : po.status === 'WAIT_LEADER_CHECK' ? 'WAIT CHECK' : '-';
                     const kbnDone = Number(it.scanned_kanban) >= Number(it.total_kanban);
-                    const kbnActualColor = kbnDone ? 'text-emerald-700' : 'text-rose-600';
                     return `
                         <tr class="hover:bg-white/50">
                             <td class="p-3">${po.delivery_date}</td>
@@ -1782,8 +2085,8 @@
                             <td class="p-3 font-sans"><strong class="font-mono-code text-cyan-950">${it.part_no}</strong><div class="text-[10px] text-slate-600">${it.part_name}</div></td>
                             <td class="p-3 text-center">${it.snp}</td>
                             <td class="p-3 text-center">${it.qty_order}</td>
-                            <td class="p-3 text-center font-bold"><span class="${kbnActualColor}">${it.scanned_kanban}</span> / ${it.total_kanban}</td>
-                            <td class="p-3 text-center font-sans"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${stColor}">${po.status}</span></td>
+                            <td class="p-3 text-center font-bold"><span class="${kbnDone ? 'text-emerald-700' : 'text-rose-600'}">${it.scanned_kanban}</span> / ${it.total_kanban}</td>
+                            <td class="p-3 text-center font-sans"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${stColor}">${po.status}</span></td>
                             <td class="p-3 text-center font-sans font-bold text-xs">${ldrText}</td>
                         </tr>
                     `;
@@ -1968,7 +2271,7 @@
                             <strong class="text-slate-900">${r.part_no}</strong>
                             <div class="text-[10px] font-sans text-slate-600">${r.part_name} (SNP: ${r.snp})</div>
                         </div>
-                        <span class="font-bold ${done ? 'text-teal-800' : 'text-slate-800'}">${r.scanned_kanban} / ${r.total_kanban}</span>
+                        <span class="font-bold ${done ? 'text-teal-800' : 'text-rose-600'}">${r.scanned_kanban} / ${r.total_kanban}</span>
                     </div>
                 `;
             }).join('');
@@ -2512,7 +2815,7 @@
                             <strong>${p.partNo}</strong>
                             ${p.hasReceh ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-600 text-white text-[9px] font-sans font-bold">RECEH ${p.remQty}</span>` : ''}
                         </div>
-                        <span class="font-bold">${p.checked} / ${p.totalKanban}</span>
+                        <span class="font-bold ${p.checked >= p.totalKanban ? 'text-emerald-700' : 'text-rose-600'}">${p.checked} / ${p.totalKanban}</span>
                     </div>
                 `).join('');
             }
@@ -2566,7 +2869,13 @@
             else if (tab === 'roster') renderAdminRoster();
             else if (tab === 'users') renderAdminUsers();
             else if (tab === 'history') renderHistoryTable();
-            else if (tab === 'settings') document.getElementById('cfgFreezeSecInput').value = STATE.freezeSec;
+            else if (tab === 'settings') {
+                document.getElementById('cfgFreezeSecInput').value = STATE.freezeSec;
+                document.getElementById('cfgGraceEnabledInput').checked = Boolean(STATE.graceConfig.enabled);
+                document.getElementById('cfgGraceDelayInput').value = Number(STATE.graceConfig.delaySec) || 5;
+                const dueVal = String(STATE.graceConfig.dueDateIso || DEFAULT_GRACE_CONFIG.dueDateIso).substring(0, 16);
+                document.getElementById('cfgGraceDueInput').value = dueVal;
+            }
             lucide.createIcons();
         }
 
@@ -2577,108 +2886,120 @@
             document.getElementById('admStatWait').textContent = groups.filter(g => g.status === 'WAIT_LEADER_CHECK').length;
             document.getElementById('admStatMaster').textContent = STATE.masterParts.length;
 
-            const feed = document.getElementById('admLiveFeedBody');
-            if (!STATE.scanLogs.length) {
-                feed.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-600 font-sans">Belum ada riwayat scan.</td></tr>`;
+            const body = document.getElementById('admLiveFeedBody');
+            const recent = STATE.scanLogs.slice(0, 20);
+            if (!recent.length) {
+                body.innerHTML = `<tr><td colspan="6" class="p-4 text-center font-sans text-slate-600">Belum ada aktivitas scan.</td></tr>`;
                 return;
             }
-            feed.innerHTML = STATE.scanLogs.slice(0, 15).map(l => `
-                <tr class="hover:bg-white/50">
-                    <td class="p-2.5">${String(l.created_at || '').replace('T', ' ').substring(0, 19)}</td>
-                    <td class="p-2.5 font-bold">${l.operator_nik}</td>
-                    <td class="p-2.5">${l.po_no}</td>
-                    <td class="p-2.5">${l.part_no}</td>
-                    <td class="p-2.5">${l.qr_label}</td>
-                    <td class="p-2.5 text-center font-sans font-bold">${l.status_match}</td>
+            body.innerHTML = recent.map(l => `
+                <tr>
+                    <td class="p-3">${String(l.created_at || '').substring(0, 19).replace('T', ' ')}</td>
+                    <td class="p-3 font-bold">${l.operator_nik}</td>
+                    <td class="p-3">${l.po_no}</td>
+                    <td class="p-3">${l.part_no}</td>
+                    <td class="p-3">${l.qr_label}</td>
+                    <td class="p-3 text-center font-sans"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${String(l.status_match).includes('REJECT') ? 'bg-rose-500/20 text-rose-900' : 'bg-teal-800/15 text-teal-950'}">${l.status_match}</span></td>
                 </tr>
             `).join('');
         }
 
+        // MASTER PART CRUD & IMPORT
         function renderMasterTable() {
             const q = (document.getElementById('admSearchMaster')?.value || '').trim().toUpperCase();
-            const list = STATE.masterParts.filter(m => !q || m.part_no.toUpperCase().includes(q) || m.id_inventory.toUpperCase().includes(q));
-            const tbody = document.getElementById('admMasterTableBody');
-            if (!list.length) {
-                tbody.innerHTML = `<tr><td colspan="5" class="p-5 text-center text-slate-600 font-sans">Belum ada data Master Part.</td></tr>`;
+            const rows = STATE.masterParts.filter(m => !q || String(m.id_inventory).toUpperCase().includes(q) || String(m.part_no).toUpperCase().includes(q) || String(m.part_name).toUpperCase().includes(q));
+            const body = document.getElementById('admMasterTableBody');
+            if (!rows.length) {
+                body.innerHTML = `<tr><td colspan="5" class="p-5 text-center font-sans text-slate-600">Belum ada data master part.</td></tr>`;
                 return;
             }
-            tbody.innerHTML = list.map(m => `
+            body.innerHTML = rows.map(m => `
                 <tr class="hover:bg-white/50">
                     <td class="p-3 font-bold">${m.id_inventory}</td>
                     <td class="p-3 font-bold text-cyan-950">${m.part_no}</td>
                     <td class="p-3 font-sans">${m.part_name}</td>
                     <td class="p-3 text-center">${m.snp}</td>
-                    <td class="p-3 text-right space-x-1">
-                        <button type="button" onclick="openMasterFormModal('${m.part_no}')" class="px-2 py-1 rounded-lg bg-white text-slate-800 font-sans font-bold">Edit</button>
-                        <button type="button" onclick="deleteMasterPart(${m.id}, '${m.part_no}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-sans font-bold">Hapus</button>
+                    <td class="p-3 text-right font-sans space-x-1">
+                        <button type="button" onclick="openMasterFormModal(${m.id})" class="px-2.5 py-1 rounded-lg bg-white/80 font-bold text-slate-800">Edit</button>
+                        <button type="button" onclick="deleteMasterPart(${m.id})" class="px-2.5 py-1 rounded-lg bg-rose-100 font-bold text-rose-800">Hapus</button>
                     </td>
                 </tr>
             `).join('');
         }
 
-        function openMasterFormModal(partNo = '') {
-            const existing = STATE.masterParts.find(m => m.part_no === partNo);
+        function openMasterFormModal(id = null) {
+            const item = id ? STATE.masterParts.find(m => m.id === id) : null;
             openModal(`
-                <form onsubmit="saveMasterPartForm(event, ${existing ? existing.id : 'null'})" class="space-y-3 text-xs">
-                    <h3 class="text-sm font-black text-slate-900">${existing ? 'Edit Master Part' : 'Tambah Master Part'}</h3>
+                <form onsubmit="saveMasterPart(event, ${id || 'null'})" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">${item ? 'Edit' : 'Tambah'} Master Part</h3>
                     <div>
-                        <label class="block font-bold mb-1">ID Inventory (Prefix Label Box)</label>
-                        <input type="text" id="mfInv" required value="${existing ? existing.id_inventory : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                        <label class="block font-bold text-slate-700 mb-1">ID Inventory (Prefix QR)</label>
+                        <input type="text" id="mpInvInput" required value="${item?.id_inventory || ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Part No</label>
-                        <input type="text" id="mfPartNo" required ${existing ? 'readonly' : ''} value="${existing ? existing.part_no : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                        <label class="block font-bold text-slate-700 mb-1">Part No</label>
+                        <input type="text" id="mpPartNoInput" required value="${item?.part_no || ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Part Name</label>
-                        <input type="text" id="mfPartName" required value="${existing ? existing.part_name : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 uppercase">
+                        <label class="block font-bold text-slate-700 mb-1">Part Name</label>
+                        <input type="text" id="mpPartNameInput" required value="${item?.part_name || ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">SNP (Qty/Box)</label>
-                        <input type="number" id="mfSnp" required min="1" value="${existing ? existing.snp : 1}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                        <label class="block font-bold text-slate-700 mb-1">SNP (Qty/Box)</label>
+                        <input type="number" id="mpSnpInput" required min="1" value="${item?.snp || 10}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
                     </div>
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Part</button>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold">Simpan Master Part</button>
                 </form>
             `);
         }
 
-        async function saveMasterPartForm(e, existingId) {
+        async function saveMasterPart(e, id) {
             e.preventDefault();
             const payload = {
-                id_inventory: document.getElementById('mfInv').value.trim().toUpperCase(),
-                part_no: document.getElementById('mfPartNo').value.trim().toUpperCase(),
-                part_name: document.getElementById('mfPartName').value.trim().toUpperCase(),
-                snp: parseInt(document.getElementById('mfSnp').value, 10) || 1
+                id_inventory: document.getElementById('mpInvInput').value.trim().toUpperCase(),
+                part_no: document.getElementById('mpPartNoInput').value.trim().toUpperCase(),
+                part_name: document.getElementById('mpPartNameInput').value.trim(),
+                snp: parseInt(document.getElementById('mpSnpInput').value, 10) || 1
             };
-            if (!IS_PREVIEW && sbClient) {
-                if (existingId) await sbClient.from('master_parts').update(payload).eq('id', existingId);
-                else await sbClient.from('master_parts').upsert(payload, { onConflict: 'part_no' });
-                await syncAllData(false);
-            } else {
-                const idx = STATE.masterParts.findIndex(m => m.part_no === payload.part_no);
-                if (idx >= 0) STATE.masterParts[idx] = { ...STATE.masterParts[idx], ...payload };
-                else STATE.masterParts.push({ id: Date.now(), ...payload });
+            try {
+                if (IS_PREVIEW) {
+                    if (id) Object.assign(STATE.masterParts.find(m => m.id === id), payload);
+                    else STATE.masterParts.push({ id: Date.now(), ...payload });
+                } else if (sbClient) {
+                    const res = id
+                        ? await sbClient.from('master_parts').update(payload).eq('id', id)
+                        : await sbClient.from('master_parts').upsert(payload, { onConflict: 'part_no' });
+                    if (res.error) throw res.error;
+                    await syncAllData(false);
+                }
+                closeAppModal();
+                renderMasterTable();
+                showToast('Tersimpan', `Master part ${payload.part_no} disimpan.`, 'success');
+            } catch (err) {
+                showToast('Error', err.message || String(err), 'error');
             }
-            closeAppModal();
-            renderMasterTable();
-            showToast('Tersimpan', `Master part ${payload.part_no} diperbarui.`, 'success');
         }
 
-        async function deleteMasterPart(id, partNo) {
-            if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('master_parts').delete().eq('id', id);
-                await syncAllData(false);
-            } else {
-                STATE.masterParts = STATE.masterParts.filter(m => m.part_no !== partNo);
+        async function deleteMasterPart(id) {
+            try {
+                if (IS_PREVIEW) {
+                    STATE.masterParts = STATE.masterParts.filter(m => m.id !== id);
+                } else if (sbClient) {
+                    const { error } = await sbClient.from('master_parts').delete().eq('id', id);
+                    if (error) throw error;
+                    await syncAllData(false);
+                }
+                renderMasterTable();
+                showToast('Dihapus', 'Master part dihapus.');
+            } catch (err) {
+                showToast('Gagal Hapus', err.message || String(err), 'error');
             }
-            renderMasterTable();
-            showToast('Dihapus', `Part ${partNo} dihapus.`);
         }
 
         function downloadMasterTemplate() {
-            const ws = XLSX.utils.json_to_sheet([{ ID_Inventory: '501096', Part_No: '1375A924', Part_Name: 'TANK ASSY, CONDENSER', SNP: 12 }]);
+            const ws = XLSX.utils.json_to_sheet([{ id_inventory: '501096', part_no: '1375A924', part_name: 'TANK ASSY, CONDENSER', snp: 12 }]);
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Master_Part');
+            XLSX.utils.book_append_sheet(wb, ws, 'MASTER_PART');
             XLSX.writeFile(wb, 'Template_Master_Part.xlsx');
         }
 
@@ -2687,168 +3008,188 @@
             if (!file) return;
             const reader = new FileReader();
             reader.onload = async (ev) => {
-                const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
-                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-                const items = rows.map(r => {
-                    const keys = Object.keys(r);
-                    const inv = String(r[keys.find(k => k.toLowerCase().includes('inv'))] || '').trim().toUpperCase();
-                    const pNo = String(r[keys.find(k => k.toLowerCase().includes('part_no') || k.toLowerCase() === 'part no')] || '').trim().toUpperCase();
-                    const pName = String(r[keys.find(k => k.toLowerCase().includes('name'))] || pNo).trim().toUpperCase();
-                    const snp = parseInt(r[keys.find(k => k.toLowerCase().includes('snp'))], 10) || 1;
-                    return inv && pNo ? { id_inventory: inv, part_no: pNo, part_name: pName, snp } : null;
-                }).filter(Boolean);
+                try {
+                    const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+                    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+                    const parsed = raw.map(r => {
+                        const row = {};
+                        Object.keys(r).forEach(k => { row[k.trim().toUpperCase()] = r[k]; });
+                        return {
+                            id_inventory: String(row['ID_INVENTORY'] || row['ID INVENTORY'] || '').trim().toUpperCase(),
+                            part_no: String(row['PART_NO'] || row['PART NO'] || '').trim().toUpperCase(),
+                            part_name: String(row['PART_NAME'] || row['PART NAME'] || '').trim(),
+                            snp: parseInt(row['SNP'], 10) || 1
+                        };
+                    }).filter(x => x.part_no);
 
-                if (!items.length) {
-                    showToast('Kosong', 'Tidak ada baris valid.', 'error');
-                    return;
+                    if (!parsed.length) {
+                        showToast('Kosong', 'Tidak ada baris valid pada file.', 'error');
+                        return;
+                    }
+                    if (IS_PREVIEW) {
+                        parsed.forEach((p, idx) => STATE.masterParts.push({ id: Date.now() + idx, ...p }));
+                    } else if (sbClient) {
+                        const { error } = await sbClient.from('master_parts').upsert(parsed, { onConflict: 'part_no' });
+                        if (error) throw error;
+                        await syncAllData(false);
+                    }
+                    renderMasterTable();
+                    showToast('Import Sukses', `${parsed.length} master part diimpor.`, 'success');
+                } catch (err) {
+                    showToast('Error Import', err.message || String(err), 'error');
+                } finally {
+                    e.target.value = '';
                 }
-                if (!IS_PREVIEW && sbClient) {
-                    await sbClient.from('master_parts').upsert(items, { onConflict: 'part_no' });
-                    await syncAllData(false);
-                } else {
-                    items.forEach(it => {
-                        const idx = STATE.masterParts.findIndex(m => m.part_no === it.part_no);
-                        if (idx >= 0) STATE.masterParts[idx] = { ...STATE.masterParts[idx], ...it };
-                        else STATE.masterParts.push({ id: Date.now() + Math.random(), ...it });
-                    });
-                }
-                renderMasterTable();
-                showToast('Import Selesai', `${items.length} Master Part diimpor.`, 'success');
             };
             reader.readAsArrayBuffer(file);
-            e.target.value = '';
         }
 
+        // ORDER DELIVERY CRUD & IMPORT
         function renderAdminOrderTable() {
             const q = (document.getElementById('admSearchOrder')?.value || '').trim().toUpperCase();
             const fwd = document.getElementById('admFilterFwd')?.value || 'ALL';
-            const list = STATE.orders.filter(r => {
-                if (fwd !== 'ALL' && r.forwarder !== fwd) return false;
-                if (!q) return true;
-                return r.po_no.includes(q) || r.part_no.includes(q) || (r.receiving_area || '').includes(q);
+            const rows = STATE.orders.filter(r => {
+                if (fwd !== 'ALL' && (r.forwarder || classifyForwarder(r.receiving_area)) !== fwd) return false;
+                if (q && !String(r.po_no).toUpperCase().includes(q) && !String(r.part_no).toUpperCase().includes(q) && !String(r.receiving_area).toUpperCase().includes(q)) return false;
+                return true;
             });
-            const tbody = document.getElementById('admOrderTableBody');
-            if (!list.length) {
-                tbody.innerHTML = `<tr><td colspan="9" class="p-5 text-center text-slate-600 font-sans">Belum ada data Order Delivery.</td></tr>`;
+            const body = document.getElementById('admOrderTableBody');
+            if (!rows.length) {
+                body.innerHTML = `<tr><td colspan="9" class="p-5 text-center font-sans text-slate-600">Belum ada data order delivery.</td></tr>`;
                 return;
             }
-            tbody.innerHTML = list.map(r => `
-                <tr class="hover:bg-white/50">
-                    <td class="p-3">${r.delivery_date}</td>
-                    <td class="p-3 font-sans">${forwarderBadgeHtml(r.forwarder, r.receiving_area)}</td>
-                    <td class="p-3 font-bold">${r.po_no}</td>
-                    <td class="p-3">${r.part_no}</td>
-                    <td class="p-3 text-center">${r.snp}</td>
-                    <td class="p-3 text-center">${r.qty_order}</td>
-                    <td class="p-3 text-center">${r.scanned_kanban}/${r.total_kanban}</td>
-                    <td class="p-3 text-center font-sans font-bold">${r.status}</td>
-                    <td class="p-3 text-right space-x-1">
-                        <button type="button" onclick="openOrderFormModal(${r.id})" class="px-2 py-1 rounded-lg bg-white text-slate-800 font-sans font-bold">Edit</button>
-                        <button type="button" onclick="deleteOrderRow(${r.id}, '${r.po_no}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-sans font-bold">Hapus</button>
-                    </td>
-                </tr>
-            `).join('');
+            body.innerHTML = rows.map(r => {
+                const done = Number(r.scanned_kanban) >= Number(r.total_kanban);
+                return `
+                    <tr class="hover:bg-white/50">
+                        <td class="p-3">${r.delivery_date}</td>
+                        <td class="p-3 font-sans">${forwarderBadgeHtml(r.forwarder, r.receiving_area)}</td>
+                        <td class="p-3 font-bold">${r.po_no}</td>
+                        <td class="p-3 font-sans"><strong>${r.part_no}</strong><div class="text-[10px] text-slate-600">${r.part_name}</div></td>
+                        <td class="p-3 text-center">${r.snp}</td>
+                        <td class="p-3 text-center">${r.qty_order}</td>
+                        <td class="p-3 text-center font-bold"><span class="${done ? 'text-emerald-700' : 'text-rose-600'}">${r.scanned_kanban}</span> / ${r.total_kanban}</td>
+                        <td class="p-3 text-center font-sans font-bold text-[10px]">${r.status}</td>
+                        <td class="p-3 text-right font-sans space-x-1">
+                            <button type="button" onclick="openOrderFormModal(${r.id})" class="px-2.5 py-1 rounded-lg bg-white/80 font-bold text-slate-800">Edit</button>
+                            <button type="button" onclick="deleteOrderRow(${r.id})" class="px-2.5 py-1 rounded-lg bg-rose-100 font-bold text-rose-800">Hapus</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
-        function openOrderFormModal(existingId = null) {
-            const ex = existingId ? STATE.orders.find(r => r.id === existingId) : null;
+        function openOrderFormModal(id = null) {
+            const item = id ? STATE.orders.find(o => o.id === id) : null;
             openModal(`
-                <form onsubmit="saveOrderForm(event, ${ex ? ex.id : 'null'})" class="space-y-3 text-xs">
-                    <h3 class="text-sm font-black text-slate-900">${ex ? 'Edit Order Delivery' : 'Tambah Order Delivery'}</h3>
+                <form onsubmit="saveSingleOrder(event, ${id || 'null'})" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">${item ? 'Edit' : 'Tambah'} Order Delivery</h3>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block font-bold mb-1">Tgl Delivery</label>
-                            <input type="date" id="ofDate" required value="${ex ? ex.delivery_date : todayIso()}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                            <label class="block font-bold text-slate-700 mb-1">Tanggal Delivery</label>
+                            <input type="date" id="ordDateInput" required value="${item?.delivery_date || todayIso()}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
                         </div>
                         <div>
-                            <label class="block font-bold mb-1">Receiving Area</label>
-                            <input type="text" id="ofArea" required value="${ex ? ex.receiving_area : ''}" placeholder="7R01 / 7R03" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                            <label class="block font-bold text-slate-700 mb-1">Receiving Area (7R..)</label>
+                            <input type="text" id="ordAreaInput" required value="${item?.receiving_area || '7R01'}" placeholder="7R01" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block font-bold mb-1">Nomor PO</label>
-                            <input type="text" id="ofPo" required value="${ex ? ex.po_no : ''}" placeholder="2004560525" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                            <label class="block font-bold text-slate-700 mb-1">No. PO</label>
+                            <input type="text" id="ordPoInput" required value="${item?.po_no || ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
                         </div>
                         <div>
-                            <label class="block font-bold mb-1">Item Line</label>
-                            <input type="text" id="ofLine" value="${ex ? (ex.item_line || '') : ''}" placeholder="00010" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                            <label class="block font-bold text-slate-700 mb-1">Item Line</label>
+                            <input type="text" id="ordLineInput" value="${item?.item_line || '00010'}" placeholder="00010" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block font-bold mb-1">Part No</label>
-                            <input type="text" id="ofPart" required value="${ex ? ex.part_no : ''}" placeholder="1375A924" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                            <label class="block font-bold text-slate-700 mb-1">Part No</label>
+                            <input type="text" id="ordPartInput" required value="${item?.part_no || ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
                         </div>
                         <div>
-                            <label class="block font-bold mb-1">Qty Order (Pcs)</label>
-                            <input type="number" id="ofQty" required min="1" value="${ex ? ex.qty_order : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                            <label class="block font-bold text-slate-700 mb-1">Qty Order (Pcs)</label>
+                            <input type="number" id="ordQtyInput" required min="1" value="${item?.qty_order || 10}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
                         </div>
                     </div>
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Order</button>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold">Simpan Order</button>
                 </form>
             `);
         }
 
-        async function saveOrderForm(e, existingId = null) {
+        async function saveSingleOrder(e, id = null) {
             e.preventDefault();
-            const partNo = document.getElementById('ofPart').value.trim().toUpperCase();
-            const area = document.getElementById('ofArea').value.trim().toUpperCase();
-            const qty = parseInt(document.getElementById('ofQty').value, 10) || 1;
-            const master = STATE.masterParts.find(m => m.part_no === partNo);
-            const snp = master ? Number(master.snp) : 1;
-            const prev = existingId ? STATE.orders.find(r => r.id === existingId) : null;
+            const partNo = document.getElementById('ordPartInput').value.trim().toUpperCase();
+            const mp = STATE.masterParts.find(m => m.part_no.toUpperCase() === partNo);
+            const existing = id ? STATE.orders.find(o => o.id === id) : null;
+            const snp = mp ? Number(mp.snp) : (existing ? Number(existing.snp) : 1);
+            const qty = parseInt(document.getElementById('ordQtyInput').value, 10) || 1;
+            const area = document.getElementById('ordAreaInput').value.trim().toUpperCase();
             const payload = {
-                delivery_date: document.getElementById('ofDate').value,
-                po_no: document.getElementById('ofPo').value.trim().toUpperCase(),
+                delivery_date: document.getElementById('ordDateInput').value,
+                po_no: document.getElementById('ordPoInput').value.trim().toUpperCase(),
                 part_no: partNo,
-                part_name: master ? master.part_name : partNo,
+                part_name: mp ? mp.part_name : (existing?.part_name || partNo),
                 qty_order: qty,
                 snp,
                 total_kanban: Math.ceil(qty / snp),
-                scanned_kanban: prev ? prev.scanned_kanban : 0,
-                status: prev ? prev.status : 'OPEN',
-                leader_check: prev ? prev.leader_check : 'PENDING',
-                item_line: document.getElementById('ofLine').value.trim(),
+                scanned_kanban: existing ? Number(existing.scanned_kanban) : 0,
+                status: existing ? existing.status : 'OPEN',
+                leader_check: existing ? existing.leader_check : 'PENDING',
+                item_line: document.getElementById('ordLineInput').value.trim(),
                 receiving_area: area,
                 forwarder: classifyForwarder(area)
             };
-            if (!IS_PREVIEW && sbClient) {
-                if (existingId) await sbClient.from('orders').update(payload).eq('id', existingId);
-                else await sbClient.from('orders').insert(payload);
-                await syncAllData(false);
-            } else {
-                if (existingId && prev) Object.assign(prev, payload);
-                else STATE.orders.push({ id: Date.now(), ...payload });
+            try {
+                if (IS_PREVIEW) {
+                    if (existing) Object.assign(existing, payload);
+                    else STATE.orders.push({ id: Date.now(), ...payload });
+                } else if (sbClient) {
+                    const res = id
+                        ? await sbClient.from('orders').update(payload).eq('id', id)
+                        : await sbClient.from('orders').insert(payload);
+                    if (res.error) throw res.error;
+                    await syncAllData(false);
+                }
+                closeAppModal();
+                renderAdminOrderTable();
+                showToast('Tersimpan', `Order PO ${payload.po_no} berhasil disimpan.`, 'success');
+            } catch (err) {
+                showToast('Error', err.message || String(err), 'error');
             }
-            closeAppModal();
-            renderAdminOrderTable();
-            showToast('Tersimpan', `Order PO ${payload.po_no} disimpan.`, 'success');
         }
 
-        async function deleteOrderRow(id, poNo) {
-            if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('orders').delete().eq('id', id);
-                await syncAllData(false);
-            } else {
-                STATE.orders = STATE.orders.filter(r => r.id !== id);
+        async function deleteOrderRow(id) {
+            try {
+                if (IS_PREVIEW) {
+                    STATE.orders = STATE.orders.filter(o => o.id !== id);
+                } else if (sbClient) {
+                    const { error } = await sbClient.from('orders').delete().eq('id', id);
+                    if (error) throw error;
+                    await syncAllData(false);
+                }
+                renderAdminOrderTable();
+                showToast('Dihapus', 'Baris order dihapus.');
+            } catch (err) {
+                showToast('Gagal Hapus', err.message || String(err), 'error');
             }
-            renderAdminOrderTable();
-            showToast('Dihapus', `Baris order PO ${poNo} dihapus.`);
         }
 
         function downloadOrderTemplate() {
             const ws = XLSX.utils.json_to_sheet([{
                 Delivery_Date: todayIso(),
-                Purchasing_Document: '2004560525',
-                Item: '00010',
-                Material: '1375A924',
-                Qty_Order: 24,
                 Receiving_Area: '7R01',
-                Firm_Flag: '*'
+                Forecast_Firm: '*',
+                PO_No: '2004560525',
+                Item_Line: '00010',
+                Part_No: '1375A924',
+                Part_Name: 'TANK ASSY, CONDENSER',
+                Qty_Order: 24
             }]);
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Orders');
+            XLSX.utils.book_append_sheet(wb, ws, 'ORDER_DATA');
             XLSX.writeFile(wb, 'Template_Order_Delivery.xlsx');
         }
 
@@ -2857,317 +3198,344 @@
             if (!file) return;
             const reader = new FileReader();
             reader.onload = async (ev) => {
-                const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
-                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-                const toInsert = [];
+                try {
+                    const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
+                    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+                    const masterMap = {};
+                    STATE.masterParts.forEach(m => { masterMap[m.part_no.toUpperCase()] = m; });
 
-                rows.forEach(r => {
-                    const keys = Object.keys(r);
-                    const poVal = String(r[keys.find(k => k.toLowerCase().includes('po') || k.toLowerCase().includes('purchasing'))] || '').trim().toUpperCase();
-                    const partVal = String(r[keys.find(k => k.toLowerCase().includes('part') || k.toLowerCase().includes('material'))] || '').trim().toUpperCase();
-                    const qtyVal = parseInt(r[keys.find(k => k.toLowerCase().includes('qty'))], 10) || 0;
-                    const areaVal = String(r[keys.find(k => k.toLowerCase().includes('area') || k.toLowerCase().includes('receiving'))] || '').trim().toUpperCase();
-                    const lineVal = String(r[keys.find(k => k.toLowerCase() === 'item' || k.toLowerCase().includes('line'))] || '').trim();
-                    const firmKey = keys.find(k => k.toLowerCase().includes('firm') || k.toLowerCase().includes('ind'));
-                    const firmVal = firmKey ? String(r[firmKey] || '').trim() : '*';
+                    const hasAreaCol = raw.length > 0 && Object.keys(raw[0]).some(k => k.toUpperCase().includes('RECEIVING') || k.toUpperCase().includes('AREA'));
+                    const hasFirmCol = raw.length > 0 && Object.keys(raw[0]).some(k => k.toUpperCase().includes('FIRM') || k.toUpperCase().includes('FORECAST'));
 
-                    if (!poVal || !partVal || qtyVal <= 0) return;
-                    if (areaVal && !areaVal.startsWith('7R')) return;
-                    if (firmKey && firmVal !== '*') return;
+                    const parsed = [];
+                    raw.forEach(r => {
+                        const row = {};
+                        Object.keys(r).forEach(k => { row[k.trim().toUpperCase()] = r[k]; });
+                        const area = String(row['RECEIVING_AREA'] || row['RECEIVING AREA'] || row['AREA'] || '').trim().toUpperCase();
+                        const firm = String(row['FORECAST_FIRM'] || row['FORECAST/FIRM'] || row['FIRM'] || '').trim();
+                        if (hasAreaCol && !area.startsWith('7R')) return;
+                        if (hasFirmCol && firm !== '*') return;
 
-                    let delDate = todayIso();
-                    const dKey = keys.find(k => k.toLowerCase().includes('date') || k.toLowerCase().includes('tgl'));
-                    if (dKey && r[dKey]) {
-                        const rawD = r[dKey];
-                        if (rawD instanceof Date && !isNaN(rawD)) {
-                            delDate = `${rawD.getFullYear()}-${String(rawD.getMonth() + 1).padStart(2, '0')}-${String(rawD.getDate()).padStart(2, '0')}`;
-                        } else if (/^\d{4}-\d{2}-\d{2}/.test(String(rawD))) {
-                            delDate = String(rawD).substring(0, 10);
+                        const poNo = String(row['PO_NO'] || row['PO NO'] || '').trim().toUpperCase();
+                        const partNo = String(row['PART_NO'] || row['PART NO'] || '').trim().toUpperCase();
+                        const qty = parseInt(row['QTY_ORDER'] || row['QTY ORDER'] || row['QTY'], 10) || 0;
+                        if (!poNo || !partNo || qty <= 0) return;
+
+                        let dVal = row['DELIVERY_DATE'] || row['DELIVERY DATE'] || todayIso();
+                        if (dVal instanceof Date && !isNaN(dVal.getTime())) {
+                            dVal = `${dVal.getFullYear()}-${String(dVal.getMonth() + 1).padStart(2, '0')}-${String(dVal.getDate()).padStart(2, '0')}`;
+                        } else {
+                            dVal = String(dVal).substring(0, 10);
                         }
-                    }
 
-                    const master = STATE.masterParts.find(m => m.part_no === partVal);
-                    const snp = master ? Number(master.snp) : 1;
-                    toInsert.push({
-                        delivery_date: delDate,
-                        po_no: poVal,
-                        part_no: partVal,
-                        part_name: master ? master.part_name : partVal,
-                        qty_order: qtyVal,
-                        snp,
-                        total_kanban: Math.ceil(qtyVal / snp),
-                        scanned_kanban: 0,
-                        status: 'OPEN',
-                        leader_check: 'PENDING',
-                        item_line: lineVal,
-                        receiving_area: areaVal,
-                        forwarder: classifyForwarder(areaVal)
+                        const mp = masterMap[partNo];
+                        const snp = mp ? Number(mp.snp) : (parseInt(row['SNP'], 10) || 1);
+                        parsed.push({
+                            delivery_date: dVal,
+                            po_no: poNo,
+                            part_no: partNo,
+                            part_name: mp ? mp.part_name : String(row['PART_NAME'] || row['PART NAME'] || partNo),
+                            qty_order: qty,
+                            snp,
+                            total_kanban: Math.ceil(qty / snp),
+                            scanned_kanban: 0,
+                            status: 'OPEN',
+                            leader_check: 'PENDING',
+                            item_line: String(row['ITEM_LINE'] || row['ITEM LINE'] || '').trim(),
+                            receiving_area: area || '7R01',
+                            forwarder: classifyForwarder(area || '7R01')
+                        });
                     });
-                });
 
-                if (!toInsert.length) {
-                    showToast('Filter Kosong', 'Pastikan area diawali 7R dan kolom firm bertanda *.', 'error');
-                    return;
+                    if (!parsed.length) {
+                        showToast('Terfilter Kosong', 'Pastikan area berawalan 7R & firm (*).', 'error');
+                        return;
+                    }
+                    if (IS_PREVIEW) {
+                        parsed.forEach((p, idx) => STATE.orders.push({ id: Date.now() + idx, ...p }));
+                    } else if (sbClient) {
+                        const { error } = await sbClient.from('orders').insert(parsed);
+                        if (error) throw error;
+                        await syncAllData(false);
+                    }
+                    renderAdminOrderTable();
+                    showToast('Import Order Sukses', `${parsed.length} item order diimpor.`, 'success');
+                } catch (err) {
+                    showToast('Error Import', err.message || String(err), 'error');
+                } finally {
+                    e.target.value = '';
                 }
-                if (!IS_PREVIEW && sbClient) {
-                    await sbClient.from('orders').insert(toInsert);
-                    await syncAllData(false);
-                } else {
-                    toInsert.forEach(item => STATE.orders.push({ id: Date.now() + Math.random(), ...item }));
-                }
-                renderAdminOrderTable();
-                showToast('Import Order', `${toInsert.length} baris order berhasil diimpor.`, 'success');
             };
             reader.readAsArrayBuffer(file);
-            e.target.value = '';
         }
 
+        // STORAGE RECEH
         function renderAdminReceh() {
             const sBody = document.getElementById('admRecehStockBody');
-            const mBody = document.getElementById('admRecehMutasiBody');
-
-            sBody.innerHTML = !STATE.stockReceh.length
-                ? `<tr><td colspan="4" class="p-4 text-center text-slate-600 font-sans">Belum ada stok receh.</td></tr>`
-                : STATE.stockReceh.map(s => `
-                    <tr class="hover:bg-white/50">
-                        <td class="p-3 font-bold">${s.part_no}</td>
+            if (!STATE.stockReceh.length) {
+                sBody.innerHTML = `<tr><td colspan="4" class="p-4 text-center font-sans text-slate-600">Stok receh kosong.</td></tr>`;
+            } else {
+                sBody.innerHTML = STATE.stockReceh.map(s => `
+                    <tr>
+                        <td class="p-3 font-bold">${s.part_no}<div class="text-[10px] font-sans text-slate-500">${s.part_name}</div></td>
                         <td class="p-3">${s.lokasi_rak}</td>
-                        <td class="p-3 text-center font-bold text-amber-800">${s.stock_qty}</td>
-                        <td class="p-3 text-right">
-                            <button type="button" onclick="openRecehStockModal('${s.part_no}')" class="px-2 py-1 rounded-lg bg-white text-slate-800 font-sans font-bold">Adjust</button>
+                        <td class="p-3 text-center font-black ${Number(s.stock_qty) <= 5 ? 'text-rose-700' : 'text-teal-800'}">${s.stock_qty}</td>
+                        <td class="p-3 text-right font-sans">
+                            <button type="button" onclick="openRecehStockModal('${s.part_no}')" class="px-2 py-1 rounded-lg bg-white/80 font-bold text-slate-800">Ubah</button>
                         </td>
                     </tr>
                 `).join('');
+            }
 
-            mBody.innerHTML = !STATE.mutasiReceh.length
-                ? `<tr><td colspan="6" class="p-4 text-center text-slate-600 font-sans">Belum ada mutasi receh.</td></tr>`
-                : STATE.mutasiReceh.map(m => `
-                    <tr class="hover:bg-white/50">
-                        <td class="p-2.5">${String(m.created_at || '').replace('T', ' ').substring(0, 16)}</td>
-                        <td class="p-2.5 font-bold">${m.part_no}</td>
-                        <td class="p-2.5 text-center font-sans font-bold">${m.mutation_type}</td>
-                        <td class="p-2.5 text-center font-bold">${m.qty}</td>
-                        <td class="p-2.5 font-sans">${m.po_ref || '-'}</td>
-                        <td class="p-2.5 text-center">${m.photo_url ? `<a href="${m.photo_url}" target="_blank" class="text-cyan-800 underline font-sans font-bold">Lihat</a>` : '-'}</td>
+            const mBody = document.getElementById('admRecehMutasiBody');
+            if (!STATE.mutasiReceh.length) {
+                mBody.innerHTML = `<tr><td colspan="6" class="p-4 text-center font-sans text-slate-600">Belum ada riwayat mutasi.</td></tr>`;
+            } else {
+                mBody.innerHTML = STATE.mutasiReceh.slice(0, 40).map(m => `
+                    <tr>
+                        <td class="p-3">${String(m.created_at || '').substring(0, 16).replace('T', ' ')}</td>
+                        <td class="p-3 font-bold">${m.part_no}</td>
+                        <td class="p-3 text-center font-sans"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${String(m.mutation_type).startsWith('IN') ? 'bg-teal-800/15 text-teal-950' : 'bg-rose-500/15 text-rose-900'}">${m.mutation_type}</span></td>
+                        <td class="p-3 text-center font-bold">${m.qty}</td>
+                        <td class="p-3 font-sans">${m.po_ref || '-'} • ${m.note || ''}</td>
+                        <td class="p-3 text-center font-sans">${m.photo_url ? `<a href="${m.photo_url}" target="_blank" class="underline text-cyan-800 font-bold">Lihat</a>` : '-'}</td>
                     </tr>
                 `).join('');
+            }
         }
 
-        function openReturnRecehModal() {
+        function openRecehStockModal(partNoPreset = '') {
+            const existing = partNoPreset ? STATE.stockReceh.find(s => s.part_no === partNoPreset) : null;
             openModal(`
-                <form onsubmit="saveReturnRecehForm(event)" class="space-y-3 text-xs">
-                    <h3 class="text-sm font-black text-slate-900">Return Sisa Receh ke Rak (IN)</h3>
+                <form onsubmit="saveRecehStock(event)" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">Inbound / Set Stok Rak Receh</h3>
                     <div>
-                        <label class="block font-bold mb-1">Part No</label>
-                        <input type="text" id="retPartNo" required placeholder="1375A924" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                        <label class="block font-bold text-slate-700 mb-1">Part No</label>
+                        <input type="text" id="srPartInput" required value="${existing?.part_no || ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Lokasi Rak</label>
+                        <input type="text" id="srRakInput" required value="${existing?.lokasi_rak || 'RAK-R01-A'}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Qty Stok Baru (Pcs)</label>
+                        <input type="number" id="srQtyInput" required min="0" value="${existing?.stock_qty ?? 10}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-700 text-white font-bold">Simpan Stok Receh</button>
+                </form>
+            `);
+        }
+
+        async function saveRecehStock(e) {
+            e.preventDefault();
+            const partNo = document.getElementById('srPartInput').value.trim().toUpperCase();
+            const rak = document.getElementById('srRakInput').value.trim().toUpperCase();
+            const qty = parseInt(document.getElementById('srQtyInput').value, 10) || 0;
+            const mp = STATE.masterParts.find(m => m.part_no === partNo);
+            const payload = { part_no: partNo, part_name: mp ? mp.part_name : partNo, lokasi_rak: rak, stock_qty: qty, satuan: 'PCS', last_update: new Date().toISOString() };
+            try {
+                if (IS_PREVIEW) {
+                    const ex = STATE.stockReceh.find(s => s.part_no === partNo);
+                    if (ex) Object.assign(ex, payload);
+                    else STATE.stockReceh.push({ id: Date.now(), ...payload });
+                } else if (sbClient) {
+                    const { error } = await sbClient.from('stock_receh').upsert(payload, { onConflict: 'part_no' });
+                    if (error) throw error;
+                    await sbClient.from('mutasi_receh').insert({
+                        part_no: partNo,
+                        mutation_type: 'IN (ADJUST)',
+                        qty,
+                        po_ref: 'ADJUSTMENT',
+                        pic: STATE.currentUser?.username || 'ADMIN',
+                        note: `Set stok rak ${rak}`,
+                        photo_url: ''
+                    });
+                    await syncAllData(false);
+                }
+                closeAppModal();
+                renderAdminReceh();
+                showToast('Tersimpan', `Stok receh ${partNo} diperbarui.`, 'success');
+            } catch (err) {
+                showToast('Error', err.message || String(err), 'error');
+            }
+        }
+
+        function openRecehReturnModal() {
+            openModal(`
+                <form onsubmit="submitRecehReturn(event)" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">Return / Kembalikan Sisa Receh (IN)</h3>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Part No</label>
+                        <input type="text" id="retPartInput" required placeholder="1375A924" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block font-bold mb-1">Lokasi Rak</label>
-                            <input type="text" id="retRak" required value="RAK-R01-A" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                            <label class="block font-bold text-slate-700 mb-1">Qty Return (Pcs)</label>
+                            <input type="number" id="retQtyInput" required min="1" value="1" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
                         </div>
                         <div>
-                            <label class="block font-bold mb-1">Qty Return (+ Pcs)</label>
-                            <input type="number" id="retQty" required min="1" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                            <label class="block font-bold text-slate-700 mb-1">Lokasi Rak</label>
+                            <input type="text" id="retRakInput" required value="RAK-R01-A" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
                         </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Referensi PO / Catatan</label>
-                        <input type="text" id="retNote" placeholder="Sisa unboxing PO..." class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
+                        <label class="block font-bold text-slate-700 mb-1">Ref PO / Keterangan</label>
+                        <input type="text" id="retNoteInput" placeholder="Sisa prepare / retur box" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
                     </div>
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold tactile-btn">Tambah Stok Receh</button>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold">Simpan Return (IN)</button>
                 </form>
             `);
         }
 
-        async function saveReturnRecehForm(e) {
+        async function submitRecehReturn(e) {
             e.preventDefault();
-            const partNo = document.getElementById('retPartNo').value.trim().toUpperCase();
-            const rak = document.getElementById('retRak').value.trim().toUpperCase();
-            const addQty = parseInt(document.getElementById('retQty').value, 10) || 0;
-            const note = document.getElementById('retNote').value.trim() || 'Return receh ke rak';
-            if (addQty <= 0) return;
+            const partNo = document.getElementById('retPartInput').value.trim().toUpperCase();
+            const addQty = parseInt(document.getElementById('retQtyInput').value, 10) || 1;
+            const rak = document.getElementById('retRakInput').value.trim().toUpperCase();
+            const note = document.getElementById('retNoteInput').value.trim() || 'Return part receh';
+            const mp = STATE.masterParts.find(m => m.part_no === partNo);
+            const existing = STATE.stockReceh.find(s => s.part_no === partNo);
+            const newTotal = (existing ? Number(existing.stock_qty) : 0) + addQty;
 
-            const master = STATE.masterParts.find(m => m.part_no === partNo);
-            const ex = STATE.stockReceh.find(s => s.part_no === partNo);
-            const nextQty = (ex ? Number(ex.stock_qty) : 0) + addQty;
+            try {
+                if (IS_PREVIEW) {
+                    if (existing) {
+                        existing.stock_qty = newTotal;
+                        existing.lokasi_rak = rak;
+                    } else {
+                        STATE.stockReceh.push({ id: Date.now(), part_no: partNo, part_name: mp ? mp.part_name : partNo, lokasi_rak: rak, stock_qty: newTotal, satuan: 'PCS', last_update: todayIso() });
+                    }
+                    STATE.mutasiReceh.unshift({
+                        id: Date.now() + 1,
+                        created_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                        part_no: partNo,
+                        mutation_type: 'IN (RETURN)',
+                        qty: addQty,
+                        po_ref: 'RETURN',
+                        pic: STATE.currentUser?.username || 'ADMIN',
+                        note,
+                        photo_url: ''
+                    });
+                } else if (sbClient) {
+                    const { error } = await sbClient.from('stock_receh').upsert({
+                        part_no: partNo,
+                        part_name: mp ? mp.part_name : partNo,
+                        lokasi_rak: rak,
+                        stock_qty: newTotal,
+                        satuan: 'PCS',
+                        last_update: new Date().toISOString()
+                    }, { onConflict: 'part_no' });
+                    if (error) throw error;
 
-            const stockPayload = {
-                part_no: partNo,
-                part_name: master ? master.part_name : partNo,
-                lokasi_rak: rak,
-                stock_qty: nextQty,
-                satuan: 'PCS',
-                last_update: new Date().toISOString()
-            };
-
-            const mutasiPayload = {
-                part_no: partNo,
-                mutation_type: 'IN (RETURN)',
-                qty: addQty,
-                po_ref: 'RETURN_RAK',
-                pic: STATE.currentUser?.username || 'ADMIN',
-                note,
-                photo_url: ''
-            };
-
-            if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('stock_receh').upsert(stockPayload, { onConflict: 'part_no' });
-                await sbClient.from('mutasi_receh').insert(mutasiPayload);
-                await syncAllData(false);
-            } else {
-                if (ex) Object.assign(ex, stockPayload);
-                else STATE.stockReceh.push({ id: Date.now(), ...stockPayload });
-                STATE.mutasiReceh.unshift({ id: Date.now(), created_at: new Date().toISOString().replace('T', ' ').substring(0, 19), ...mutasiPayload });
+                    await sbClient.from('mutasi_receh').insert({
+                        part_no: partNo,
+                        mutation_type: 'IN (RETURN)',
+                        qty: addQty,
+                        po_ref: 'RETURN',
+                        pic: STATE.currentUser?.username || 'ADMIN',
+                        note,
+                        photo_url: ''
+                    });
+                    await syncAllData(false);
+                }
+                closeAppModal();
+                renderAdminReceh();
+                showToast('Return Tercatat', `+${addQty} pcs ${partNo} ditambahkan ke ${rak}.`, 'success');
+            } catch (err) {
+                showToast('Error', err.message || String(err), 'error');
             }
-            closeAppModal();
-            renderAdminReceh();
-            showToast('Return Tercatat', `+${addQty} pcs ${partNo} masuk ke ${rak}.`, 'success');
         }
 
-        function openRecehStockModal(partNo = '') {
-            const ex = STATE.stockReceh.find(s => s.part_no === partNo);
-            openModal(`
-                <form onsubmit="saveRecehStockForm(event)" class="space-y-3 text-xs">
-                    <h3 class="text-sm font-black text-slate-900">Set / Adjust Stok Rak Receh</h3>
-                    <div>
-                        <label class="block font-bold mb-1">Part No</label>
-                        <input type="text" id="rsPartNo" required value="${ex ? ex.part_no : ''}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Lokasi Rak</label>
-                        <input type="text" id="rsRak" required value="${ex ? ex.lokasi_rak : 'RAK-R01-A'}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Qty Stok Aktual (Pcs)</label>
-                        <input type="number" id="rsQty" required min="0" value="${ex ? ex.stock_qty : 0}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
-                    </div>
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-700 text-white font-bold tactile-btn">Simpan Stok Receh</button>
-                </form>
-            `);
-        }
-
-        async function saveRecehStockForm(e) {
-            e.preventDefault();
-            const partNo = document.getElementById('rsPartNo').value.trim().toUpperCase();
-            const rak = document.getElementById('rsRak').value.trim().toUpperCase();
-            const qty = parseInt(document.getElementById('rsQty').value, 10) || 0;
-            const master = STATE.masterParts.find(m => m.part_no === partNo);
-
-            const payload = {
-                part_no: partNo,
-                part_name: master ? master.part_name : partNo,
-                lokasi_rak: rak,
-                stock_qty: qty,
-                satuan: 'PCS',
-                last_update: new Date().toISOString()
-            };
-
-            if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('stock_receh').upsert(payload, { onConflict: 'part_no' });
-                await sbClient.from('mutasi_receh').insert({
-                    part_no: partNo,
-                    mutation_type: 'ADJUST',
-                    qty,
-                    po_ref: 'MANUAL_ADMIN',
-                    pic: STATE.currentUser?.username || 'ADMIN',
-                    note: `Set stok rak ${rak}`,
-                    photo_url: ''
-                });
-                await syncAllData(false);
-            } else {
-                const idx = STATE.stockReceh.findIndex(s => s.part_no === partNo);
-                if (idx >= 0) STATE.stockReceh[idx] = { ...STATE.stockReceh[idx], ...payload };
-                else STATE.stockReceh.push({ id: Date.now(), ...payload });
-            }
-            closeAppModal();
-            renderAdminReceh();
-            showToast('Stok Diperbarui', `Stok receh ${partNo} disimpan.`, 'success');
-        }
-
+        // ROSTER SHIFT
         function renderAdminRoster() {
             const ops = STATE.users.filter(u => String(u.role).toUpperCase() === 'OPERATOR');
-            const tbody = document.getElementById('admRosterTableBody');
+            const body = document.getElementById('admRosterTableBody');
             if (!ops.length) {
-                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-600">Belum ada operator terdaftar.</td></tr>`;
+                body.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-600">Belum ada operator terdaftar.</td></tr>`;
                 return;
             }
-            tbody.innerHTML = ops.map(op => {
-                const r = STATE.rosters.find(x => x.username.toUpperCase() === op.username.toUpperCase());
+            body.innerHTML = ops.map(op => {
+                const r = STATE.rosters.find(x => String(x.username).toUpperCase() === String(op.username).toUpperCase());
                 const cur = r ? computeShift(r.base_date, r.base_shift, 0).label : op.shift;
-                const nxt = r ? computeShift(r.base_date, r.base_shift, 1).label : '-';
+                const nxt = r ? computeShift(r.base_date, r.base_shift, 1).label : 'Belum diset';
                 return `
-                    <tr class="hover:bg-white/50">
-                        <td class="p-3"><strong>${op.full_name}</strong><div class="font-mono-code text-[10px] text-slate-500">${op.username}</div></td>
-                        <td class="p-3 font-mono-code text-[11px]">${r ? `${r.base_date} (S${r.base_shift})` : 'Belum diset'}</td>
-                        <td class="p-3 text-center font-bold">${cur}</td>
-                        <td class="p-3 text-center text-slate-600">${nxt}</td>
+                    <tr>
+                        <td class="p-3"><strong>${op.full_name}</strong><div class="font-mono-code text-[10px] text-slate-600">${op.username}</div></td>
+                        <td class="p-3 font-mono-code text-[11px]">${r ? `${r.base_date} • Shift ${r.base_shift}` : 'Manual'}</td>
+                        <td class="p-3 text-center font-bold text-cyan-900">${cur}</td>
+                        <td class="p-3 text-center font-bold text-teal-800">${nxt}</td>
                         <td class="p-3 text-right">
-                            <button type="button" onclick="openRosterModal('${op.username}')" class="px-2.5 py-1 rounded-lg bg-[#2C4359] text-white text-[11px] font-bold">Atur</button>
+                            <button type="button" onclick="openRosterModal('${op.username}', '${op.full_name}')" class="px-3 py-1 rounded-lg bg-white/80 font-bold text-slate-800">Atur</button>
                         </td>
                     </tr>
                 `;
             }).join('');
         }
 
-        function openRosterModal(username) {
-            const r = STATE.rosters.find(x => x.username.toUpperCase() === username.toUpperCase());
+        function openRosterModal(username, fullName) {
+            const r = STATE.rosters.find(x => String(x.username).toUpperCase() === username.toUpperCase());
             openModal(`
-                <form onsubmit="saveRosterForm(event, '${username}')" class="space-y-3 text-xs">
-                    <h3 class="text-sm font-black text-slate-900">Atur Roster (${username})</h3>
+                <form onsubmit="saveRosterShift(event, '${username}')" class="space-y-3 text-xs">
+                    <h3 class="text-sm font-black text-slate-900">Atur Roster: ${fullName}</h3>
                     <div>
-                        <label class="block font-bold mb-1">Tanggal Acuan</label>
-                        <input type="date" id="rosBaseDate" required value="${r ? r.base_date : todayIso()}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                        <label class="block font-bold text-slate-700 mb-1">Tanggal Minggu Acuan</label>
+                        <input type="date" id="rosDateInput" required value="${r?.base_date || todayIso()}" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Shift pada Tanggal Acuan</label>
-                        <select id="rosBaseShift" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
-                            <option value="1" ${r && Number(r.base_shift) === 1 ? 'selected' : ''}>Shift 1 (Pagi)</option>
-                            <option value="2" ${r && Number(r.base_shift) === 2 ? 'selected' : ''}>Shift 2 (Siang)</option>
-                            <option value="3" ${r && Number(r.base_shift) === 3 ? 'selected' : ''}>Shift 3 (Malam)</option>
+                        <label class="block font-bold text-slate-700 mb-1">Shift pada Minggu Acuan</label>
+                        <select id="rosShiftInput" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+                            <option value="1" ${r?.base_shift == 1 ? 'selected' : ''}>Shift 1 (Pagi)</option>
+                            <option value="2" ${r?.base_shift == 2 ? 'selected' : ''}>Shift 2 (Siang)</option>
+                            <option value="3" ${r?.base_shift == 3 ? 'selected' : ''}>Shift 3 (Malam)</option>
                         </select>
                     </div>
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Roster</button>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold">Simpan Roster</button>
                 </form>
             `);
         }
 
-        async function saveRosterForm(e, username) {
+        async function saveRosterShift(e, username) {
             e.preventDefault();
             const payload = {
                 username: username.toUpperCase(),
-                base_date: document.getElementById('rosBaseDate').value,
-                base_shift: parseInt(document.getElementById('rosBaseShift').value, 10) || 1,
-                note: 'Updated'
+                base_date: document.getElementById('rosDateInput').value,
+                base_shift: parseInt(document.getElementById('rosShiftInput').value, 10) || 1,
+                note: 'Rotasi 3->2->1'
             };
-            if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('roster_shifts').upsert(payload, { onConflict: 'username' });
-                await syncAllData(false);
-            } else {
-                const idx = STATE.rosters.findIndex(r => r.username.toUpperCase() === payload.username);
-                if (idx >= 0) STATE.rosters[idx] = { ...STATE.rosters[idx], ...payload };
-                else STATE.rosters.push({ id: Date.now(), ...payload });
+            try {
+                if (IS_PREVIEW) {
+                    const ex = STATE.rosters.find(r => r.username === payload.username);
+                    if (ex) Object.assign(ex, payload);
+                    else STATE.rosters.push({ id: Date.now(), ...payload });
+                } else if (sbClient) {
+                    const { error } = await sbClient.from('roster_shifts').upsert(payload, { onConflict: 'username' });
+                    if (error) throw error;
+                    await syncAllData(false);
+                }
+                closeAppModal();
+                renderAdminRoster();
+                showToast('Roster Disimpan', `Jadwal rotasi ${payload.username} diperbarui.`, 'success');
+            } catch (err) {
+                showToast('Error', err.message || String(err), 'error');
             }
-            closeAppModal();
-            renderAdminRoster();
-            showToast('Roster Disimpan', `Jadwal rotasi ${username} diperbarui.`, 'success');
         }
 
+        // USERS
         function renderAdminUsers() {
-            const tbody = document.getElementById('admUsersTableBody');
+            const body = document.getElementById('admUsersTableBody');
             if (!STATE.users.length) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-600 font-sans">Belum ada user.</td></tr>`;
+                body.innerHTML = `<tr><td colspan="6" class="p-4 text-center font-sans text-slate-600">Belum ada data user.</td></tr>`;
                 return;
             }
-            tbody.innerHTML = STATE.users.map(u => `
-                <tr class="hover:bg-white/50">
+            body.innerHTML = STATE.users.map(u => `
+                <tr>
                     <td class="p-3 font-bold">${u.username}</td>
                     <td class="p-3 font-sans">${u.full_name}</td>
                     <td class="p-3 font-bold">${u.role}</td>
-                    <td class="p-3 font-sans">${u.shift || '-'}</td>
+                    <td class="p-3 font-sans">${u.shift}</td>
                     <td class="p-3 text-center font-sans">${u.is_active ? 'AKTIF' : 'NONAKTIF'}</td>
-                    <td class="p-3 text-right">
-                        <button type="button" onclick="deleteUserRow(${u.id}, '${u.username}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-sans font-bold">Hapus</button>
+                    <td class="p-3 text-right font-sans">
+                        <button type="button" onclick="deleteUserRow(${u.id})" class="px-2.5 py-1 rounded-lg bg-rose-100 font-bold text-rose-800">Hapus</button>
                     </td>
                 </tr>
             `).join('');
@@ -3176,174 +3544,217 @@
         function openUserFormModal() {
             openModal(`
                 <form onsubmit="saveUserForm(event)" class="space-y-3 text-xs">
-                    <h3 class="text-sm font-black text-slate-900">Tambah User Baru</h3>
+                    <h3 class="text-sm font-black text-slate-900">Tambah Pengguna Baru</h3>
                     <div>
-                        <label class="block font-bold mb-1">Username / NIK</label>
-                        <input type="text" id="ufUser" required placeholder="OP002" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
+                        <label class="block font-bold text-slate-700 mb-1">Username / NIK</label>
+                        <input type="text" id="usrNikInput" required placeholder="OP002" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code uppercase">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Nama Lengkap</label>
-                        <input type="text" id="ufName" required class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
+                        <label class="block font-bold text-slate-700 mb-1">Nama Lengkap</label>
+                        <input type="text" id="usrNameInput" required class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block font-bold mb-1">Role</label>
-                            <select id="ufRole" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
+                            <label class="block font-bold text-slate-700 mb-1">Role</label>
+                            <select id="usrRoleInput" onchange="toggleUserPwdField()" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-bold">
                                 <option value="OPERATOR">OPERATOR</option>
                                 <option value="LEADER">LEADER</option>
                                 <option value="ADMIN">ADMIN</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block font-bold mb-1">PIN / Password</label>
-                            <input type="text" id="ufPin" placeholder="Kosongkan jika tanpa PIN" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-mono-code">
+                            <label class="block font-bold text-slate-700 mb-1">Shift Default</label>
+                            <select id="usrShiftInput" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+                                <option value="Shift 1 (Pagi)">Shift 1 (Pagi)</option>
+                                <option value="Shift 2 (Siang)">Shift 2 (Siang)</option>
+                                <option value="Shift 3 (Malam)">Shift 3 (Malam)</option>
+                                <option value="All Shift">All Shift</option>
+                            </select>
                         </div>
                     </div>
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan User</button>
+                    <div id="usrPwdWrap" class="hidden">
+                        <label class="block font-bold text-slate-700 mb-1">Password Admin (Wajib untuk role ADMIN)</label>
+                        <input type="password" id="usrPinInput" placeholder="Masukkan password admin" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3 py-2">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2C4359] text-white font-bold">Simpan User</button>
                 </form>
             `);
         }
 
-        async function saveUserForm(e) {
-            e.preventDefault();
-            const payload = {
-                username: document.getElementById('ufUser').value.trim().toUpperCase(),
-                full_name: document.getElementById('ufName').value.trim(),
-                role: document.getElementById('ufRole').value,
-                pin_or_password: document.getElementById('ufPin').value.trim(),
-                shift: 'Shift 1 (Pagi)',
-                is_active: true
-            };
-            if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('app_users').upsert(payload, { onConflict: 'username' });
-                await syncAllData(false);
-            } else {
-                STATE.users.push({ id: Date.now(), ...payload });
-            }
-            closeAppModal();
-            renderAdminUsers();
-            showToast('User Disimpan', `${payload.full_name} berhasil ditambahkan.`, 'success');
+        function toggleUserPwdField() {
+            const role = document.getElementById('usrRoleInput')?.value;
+            const wrap = document.getElementById('usrPwdWrap');
+            if (wrap) wrap.classList.toggle('hidden', role !== 'ADMIN');
         }
 
-        async function deleteUserRow(id, username) {
-            if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('app_users').delete().eq('id', id);
-                await syncAllData(false);
-            } else {
-                STATE.users = STATE.users.filter(u => u.username !== username);
+        async function saveUserForm(e) {
+            e.preventDefault();
+            const role = document.getElementById('usrRoleInput').value;
+            const pwd = role === 'ADMIN' ? document.getElementById('usrPinInput').value : '';
+            const payload = {
+                username: document.getElementById('usrNikInput').value.trim().toUpperCase(),
+                pin_or_password: pwd,
+                full_name: document.getElementById('usrNameInput').value.trim(),
+                role,
+                shift: document.getElementById('usrShiftInput').value,
+                is_active: true
+            };
+            try {
+                if (IS_PREVIEW) {
+                    STATE.users.push({ id: Date.now(), ...payload });
+                } else if (sbClient) {
+                    const { error } = await sbClient.from('app_users').upsert(payload, { onConflict: 'username' });
+                    if (error) throw error;
+                    await syncAllData(false);
+                }
+                closeAppModal();
+                renderAdminUsers();
+                showToast('User Tersimpan', `${payload.full_name} berhasil ditambahkan.`, 'success');
+            } catch (err) {
+                showToast('Error', err.message || String(err), 'error');
             }
-            renderAdminUsers();
-            showToast('Dihapus', `User ${username} dihapus.`);
+        }
+
+        async function deleteUserRow(id) {
+            try {
+                if (IS_PREVIEW) {
+                    STATE.users = STATE.users.filter(u => u.id !== id);
+                } else if (sbClient) {
+                    const { error } = await sbClient.from('app_users').delete().eq('id', id);
+                    if (error) throw error;
+                    await syncAllData(false);
+                }
+                renderAdminUsers();
+                showToast('Dihapus', 'User dihapus.');
+            } catch (err) {
+                showToast('Error', err.message || String(err), 'error');
+            }
+        }
+
+        // HISTORY SCAN
+        function getFilteredHistory() {
+            const s = document.getElementById('histStartDate')?.value || '';
+            const e = document.getElementById('histEndDate')?.value || '';
+            const q = (document.getElementById('histSearch')?.value || '').trim().toUpperCase();
+            return STATE.scanLogs.filter(l => {
+                const d = String(l.created_at || '').substring(0, 10);
+                if (s && d < s) return false;
+                if (e && d > e) return false;
+                if (q && !String(l.po_no).toUpperCase().includes(q) && !String(l.part_no).toUpperCase().includes(q) && !String(l.operator_nik).toUpperCase().includes(q)) return false;
+                return true;
+            });
         }
 
         function renderHistoryTable() {
-            const sDate = document.getElementById('histStartDate')?.value || '';
-            const eDate = document.getElementById('histEndDate')?.value || '';
-            const q = (document.getElementById('histSearch')?.value || '').trim().toUpperCase();
-
-            const list = STATE.scanLogs.filter(l => {
-                const d = String(l.created_at || '').substring(0, 10);
-                if (sDate && d < sDate) return false;
-                if (eDate && d > eDate) return false;
-                if (!q) return true;
-                return `${l.po_no} ${l.part_no} ${l.operator_nik} ${l.qr_label}`.toUpperCase().includes(q);
-            });
-
-            const tbody = document.getElementById('admHistoryTableBody');
-            if (!list.length) {
-                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-600 font-sans">Belum ada log scan sesuai filter.</td></tr>`;
+            const rows = getFilteredHistory();
+            const body = document.getElementById('admHistoryTableBody');
+            if (!rows.length) {
+                body.innerHTML = `<tr><td colspan="8" class="p-5 text-center font-sans text-slate-600">Tidak ada log scan sesuai filter.</td></tr>`;
                 return;
             }
-            tbody.innerHTML = list.map(l => `
-                <tr class="hover:bg-white/50">
-                    <td class="p-2.5">${String(l.created_at || '').replace('T', ' ').substring(0, 19)}</td>
-                    <td class="p-2.5 font-bold">${l.operator_nik}</td>
-                    <td class="p-2.5">${l.po_no}</td>
-                    <td class="p-2.5">${l.part_no}</td>
-                    <td class="p-2.5">${l.qr_label}</td>
-                    <td class="p-2.5 text-center font-sans font-bold">${l.status_match}</td>
-                    <td class="p-2.5 text-center">${l.photo_url ? `<a href="${l.photo_url}" target="_blank" class="text-cyan-800 underline font-sans font-bold">Foto</a>` : '-'}</td>
-                    <td class="p-2.5 font-sans">${l.remark || ''}</td>
+            body.innerHTML = rows.slice(0, 200).map(l => `
+                <tr>
+                    <td class="p-3">${String(l.created_at || '').substring(0, 19).replace('T', ' ')}</td>
+                    <td class="p-3 font-bold">${l.operator_nik}</td>
+                    <td class="p-3">${l.po_no}</td>
+                    <td class="p-3">${l.part_no}</td>
+                    <td class="p-3">${l.qr_label}</td>
+                    <td class="p-3 text-center font-sans font-bold text-[10px]">${l.status_match}</td>
+                    <td class="p-3 text-center font-sans">${l.photo_url ? `<a href="${l.photo_url}" target="_blank" class="underline text-cyan-800 font-bold">Foto</a>` : '-'}</td>
+                    <td class="p-3 font-sans">${l.remark || '-'}</td>
                 </tr>
             `).join('');
         }
 
         function exportHistoryExcel() {
-            if (!STATE.scanLogs.length) {
-                showToast('Kosong', 'Tidak ada log untuk diekspor.', 'error');
+            const rows = getFilteredHistory();
+            if (!rows.length) {
+                showToast('Kosong', 'Tidak ada data history untuk diekspor.', 'error');
                 return;
             }
-            const ws = XLSX.utils.json_to_sheet(STATE.scanLogs);
+            const ws = XLSX.utils.json_to_sheet(rows);
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Scan_History');
-            XLSX.writeFile(wb, `MMKI_Scan_History_${todayIso()}.xlsx`);
+            XLSX.utils.book_append_sheet(wb, ws, 'History_Scan');
+            XLSX.writeFile(wb, `History_Scan_MMKI_${todayIso()}.xlsx`);
         }
 
+        // SYSTEM CONFIG
         async function saveSystemConfigForm(e) {
             e.preventDefault();
             const val = parseInt(document.getElementById('cfgFreezeSecInput').value, 10);
-            if (isNaN(val) || val < 0) return;
-            STATE.freezeSec = val;
-            if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('system_config').upsert({
-                    config_key: 'LEADER_RECEH_FREEZE_SEC',
-                    config_value: String(val),
-                    description: 'Durasi freeze cek fisik part receh leader (detik)',
-                    updated_at: new Date().toISOString()
-                }, { onConflict: 'config_key' });
+            STATE.freezeSec = isNaN(val) ? 10 : val;
+            try {
+                if (!IS_PREVIEW && sbClient) {
+                    const { error } = await sbClient.from('system_config').upsert({
+                        config_key: 'LEADER_RECEH_FREEZE_SEC',
+                        config_value: String(STATE.freezeSec),
+                        description: 'Durasi freeze cek fisik part receh leader (detik)',
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'config_key' });
+                    if (error) throw error;
+                }
+                showToast('Tersimpan', `Durasi freeze diset ke ${STATE.freezeSec} detik.`, 'success');
+            } catch (err) {
+                showToast('Error', err.message || String(err), 'error');
             }
-            showToast('Tersimpan', `Durasi freeze diset ke ${val} detik.`, 'success');
+        }
+
+        async function saveGraceConfigForm(e) {
+            e.preventDefault();
+            const enabled = document.getElementById('cfgGraceEnabledInput').checked;
+            const delaySec = Math.max(0, parseInt(document.getElementById('cfgGraceDelayInput').value, 10) || 0);
+            const rawDue = document.getElementById('cfgGraceDueInput').value;
+            const dueDateIso = rawDue.length === 16 ? `${rawDue}:00` : rawDue;
+
+            STATE.graceConfig = { enabled, delaySec, dueDateIso };
+            STATE.graceDismissedDuringGrace = false;
+
+            try {
+                if (!IS_PREVIEW && sbClient) {
+                    const rows = [
+                        { config_key: 'GRACE_ENABLED', config_value: String(enabled), description: 'Aktifkan pop-up masa tenggang', updated_at: new Date().toISOString() },
+                        { config_key: 'GRACE_DELAY_SEC', config_value: String(delaySec), description: 'Delay kemunculan pop-up masa tenggang (detik)', updated_at: new Date().toISOString() },
+                        { config_key: 'GRACE_DUE_DATE', config_value: dueDateIso, description: 'Tanggal & jam jatuh tempo masa tenggang', updated_at: new Date().toISOString() }
+                    ];
+                    const { error } = await sbClient.from('system_config').upsert(rows, { onConflict: 'config_key' });
+                    if (error) throw error;
+                }
+                startGracePeriodController();
+                showToast('Tersimpan', 'Jadwal masa tenggang & penangguhan diperbarui.', 'success');
+            } catch (err) {
+                showToast('Error', err.message || String(err), 'error');
+            }
         }
 
         // =====================================================================
-        // INITIALIZATION
+        // BOOTSTRAP
         // =====================================================================
-        async function bootstrapApp() {
-            setupPwaStandalone();
+        function updateLiveClock() {
+            const el = document.getElementById('liveClockText');
+            if (el) el.textContent = `Live: ${new Date().toLocaleTimeString('id-ID')}`;
+        }
+
+        setInterval(updateLiveClock, 1000);
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            updateLiveClock();
+            registerPwaSupport();
 
             if (IS_PREVIEW) {
                 document.getElementById('previewModeBanner')?.classList.remove('hidden');
-            } else {
-                document.getElementById('previewModeBanner')?.remove();
+            }
 
-                let restored = false;
-                if (sbClient) {
-                    const { data } = await sbClient.auth.getSession();
-                    if (data?.session?.user) {
-                        STATE.currentUser = {
-                            authType: 'SUPABASE_AUTH',
-                            username: data.session.user.email,
-                            name: data.session.user.email,
-                            role: 'ADMIN',
-                            shift: 'All Shift'
-                        };
-                        restored = true;
-                    }
-                }
-                if (!restored) {
-                    try {
-                        const saved = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null');
-                        if (saved && saved.username && saved.role) {
-                            STATE.currentUser = saved;
-                        }
-                    } catch (_) {}
-                }
+            const restored = restoreLocalSession();
+            if (restored) {
+                STATE.currentUser = restored;
                 updateUserHeader();
             }
 
-            const updateClock = () => {
-                const el = document.getElementById('liveClockText');
-                if (el) el.textContent = new Date().toLocaleTimeString('id-ID', { hour12: false });
-            };
-            updateClock();
-            setInterval(updateClock, 1000);
-
             setReportToday();
             await syncAllData(false);
+            startGracePeriodController();
             lucide.createIcons();
-        }
-
-        document.addEventListener('DOMContentLoaded', bootstrapApp);
+        });
     </script>
 </body>
 </html>
