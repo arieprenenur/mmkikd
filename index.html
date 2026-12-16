@@ -97,16 +97,6 @@
             animation: laserAnim 1.4s ease-in-out infinite;
         }
 
-        @keyframes shakeAnim {
-            0%, 100% { transform: translateX(0); }
-            20%, 60% { transform: translateX(-6px); }
-            40%, 80% { transform: translateX(6px); }
-        }
-
-        .shake-box {
-            animation: shakeAnim 0.35s ease-in-out;
-        }
-
         .sticky-table-wrapper {
             max-height: 62vh;
             overflow: auto;
@@ -237,62 +227,6 @@
         <button type="button" onclick="hideToast()" class="text-slate-400 hover:text-slate-700">
             <i data-lucide="x" class="w-4 h-4"></i>
         </button>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- POP-UP MASA TENGGANG & PENANGGUHAN OTOMATIS                            -->
-    <!-- ===================================================================== -->
-    <div id="graceModalBackdrop" onclick="handleGraceBackdropClick(event)" class="hidden fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-        <div id="graceModalBox" class="tactile-card rounded-3xl max-w-md w-full p-6 relative border-2 border-amber-500/80 shadow-2xl space-y-4">
-            <!-- Tombol Silang (X) -->
-            <button type="button" id="btnCloseGraceModal" onclick="attemptCloseGraceModal()" title="Tutup Pemberitahuan" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-200/90 hover:bg-rose-600 hover:text-white text-slate-800 flex items-center justify-center font-black transition shadow-xs">
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-
-            <div class="flex items-center gap-3 pr-8">
-                <div id="graceIconWrap" class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-md flex-shrink-0">
-                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
-                </div>
-                <div>
-                    <span id="graceBadgeLabel" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase tracking-wider">Pemberitahuan Sistem</span>
-                    <h3 id="graceModalTitle" class="text-base sm:text-lg font-black text-slate-900 mt-1">⚠ Warning: System Dalam Masa Tenggang</h3>
-                </div>
-            </div>
-
-            <!-- Box Hitung Mundur -->
-            <div id="graceCountdownPanel" class="rounded-2xl bg-gradient-to-br from-amber-100/95 via-orange-100/90 to-rose-100/90 border border-amber-300/80 p-4 text-center space-y-2">
-                <span id="graceDueLabel" class="text-[11px] font-bold text-slate-700 block">Batas Waktu: -</span>
-                <div class="grid grid-cols-4 gap-2 font-mono-code">
-                    <div class="bg-white/90 rounded-xl py-2 px-1 shadow-xs">
-                        <strong id="cdDays" class="text-lg sm:text-xl font-black text-rose-700 block leading-none">00</strong>
-                        <span class="text-[9px] font-sans font-bold uppercase text-slate-500">Hari</span>
-                    </div>
-                    <div class="bg-white/90 rounded-xl py-2 px-1 shadow-xs">
-                        <strong id="cdHours" class="text-lg sm:text-xl font-black text-amber-800 block leading-none">00</strong>
-                        <span class="text-[9px] font-sans font-bold uppercase text-slate-500">Jam</span>
-                    </div>
-                    <div class="bg-white/90 rounded-xl py-2 px-1 shadow-xs">
-                        <strong id="cdMins" class="text-lg sm:text-xl font-black text-amber-800 block leading-none">00</strong>
-                        <span class="text-[9px] font-sans font-bold uppercase text-slate-500">Menit</span>
-                    </div>
-                    <div class="bg-white/90 rounded-xl py-2 px-1 shadow-xs">
-                        <strong id="cdSecs" class="text-lg sm:text-xl font-black text-rose-600 block leading-none">00</strong>
-                        <span class="text-[9px] font-sans font-bold uppercase text-slate-500">Detik</span>
-                    </div>
-                </div>
-            </div>
-
-            <div id="graceMessageText" class="rounded-2xl bg-white/80 border border-slate-300/60 p-3.5 text-xs text-slate-800 leading-relaxed font-medium">
-                Segera komunikasi dengan <strong>Mas Ari</strong>. Selanjutnya untuk melanjutkan silahkan klik tanda silang (<span class="font-bold">×</span>) di pojok kanan atas untuk menutup pemberitahuan ini.
-            </div>
-
-            <div class="flex items-center justify-between pt-1">
-                <button type="button" onclick="replayGraceVoice()" class="px-3 py-2 rounded-xl bg-white/90 hover:bg-white text-slate-800 text-xs font-bold border border-slate-300/70 flex items-center gap-1.5 tactile-btn">
-                    <i data-lucide="volume-2" class="w-3.5 h-3.5 text-amber-700"></i>
-                   </button>
-                <span id="graceFooterHint" class="text-[11px] font-semibold text-slate-500">Klik (×) untuk menutup</span>
-            </div>
-        </div>
     </div>
 
     <!-- ===================================================================== -->
@@ -998,29 +932,18 @@
 
                     <div class="tactile-panel rounded-3xl p-5 space-y-4 border-l-4 border-l-amber-500">
                         <div>
-                            <h3 class="text-base font-black text-slate-900">Setting Pop-Up Masa Tenggang &amp; Penangguhan</h3>
-                            <p class="text-xs text-slate-600">Atur delay kemunculan pop-up dan tanggal/jam jatuh tempo.</p>
+                            <h3 class="text-base font-black text-slate-900">Pop-Up Masa Tenggang &amp; Penangguhan</h3>
+                            <p class="text-xs text-slate-600">Dikelola melalui blok mandiri di bagian bawah <code>index.html</code>.</p>
                         </div>
-                        <form onsubmit="saveGraceConfigForm(event)" class="space-y-3 text-xs">
-                            <label class="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
-                                <input type="checkbox" id="cfgGraceEnabledInput" class="rounded w-4 h-4">
-                                <span>Aktifkan Pemberitahuan Masa Tenggang</span>
-                            </label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block font-bold text-slate-700 mb-1">Delay Muncul (Detik)</label>
-                                    <input type="number" id="cfgGraceDelayInput" min="0" max="300" required class="w-full tactile-card rounded-xl px-3.5 py-2 font-mono-code font-bold text-slate-900">
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-slate-700 mb-1">Tanggal &amp; Jam Jatuh Tempo</label>
-                                    <input type="datetime-local" id="cfgGraceDueInput" required class="w-full tactile-card rounded-xl px-3.5 py-2 font-mono-code font-bold text-slate-900">
-                                </div>
-                            </div>
-                            <div class="flex flex-wrap gap-2 pt-1">
-                                <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold tactile-btn">Simpan Jadwal Tenggang</button>
-                                <button type="button" onclick="testShowGraceModalNow()" class="px-3.5 py-2.5 rounded-xl bg-white/85 hover:bg-white text-slate-800 font-bold border border-slate-300/70 tactile-btn">Uji Pop-Up Sekarang</button>
-                            </div>
-                        </form>
+                        <div class="rounded-2xl bg-white/75 border border-slate-300/60 p-3.5 text-xs space-y-1 text-slate-700">
+                            <div>Status: <strong id="cfgGraceSummaryStatus" class="text-slate-900">-</strong></div>
+                            <div>Jatuh Tempo: <strong id="cfgGraceSummaryDue" class="font-mono-code text-slate-900">-</strong></div>
+                            <div>Delay Pop-Up: <strong id="cfgGraceSummaryDelay" class="font-mono-code text-slate-900">-</strong></div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button type="button" onclick="window.GraceLockManager && window.GraceLockManager.previewGrace()" class="px-3.5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold tactile-btn">Uji Fase Masa Tenggang</button>
+                            <button type="button" onclick="window.GraceLockManager && window.GraceLockManager.previewExpired()" class="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold tactile-btn">Uji Fase Ditangguhkan</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1070,13 +993,6 @@
         const SUPABASE_URL = "https://ohoazyezqvfykexsglut.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_BZpK6Z01-xjfbuL2sSZd7g_fqyamfBe";
 
-        // Konfigurasi Default Masa Tenggang (Juga dapat diubah lewat Admin -> Setting Sistem / Supabase system_config)
-        const DEFAULT_GRACE_CONFIG = {
-            enabled: true,
-            delaySec: 5,
-            dueDateIso: "2026-12-25T23:59:59" // Format YYYY-MM-DDTHH:mm:ss
-        };
-
         const sbClient = (!IS_PREVIEW && SUPABASE_URL.startsWith("http") && window.supabase)
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
@@ -1099,9 +1015,6 @@
             mutasiReceh: [],
             scanLogs: [],
             freezeSec: 10,
-            graceConfig: { ...DEFAULT_GRACE_CONFIG },
-            graceDismissedDuringGrace: false,
-            graceModalOpen: false,
             opSession: {
                 poOpen: false,
                 poNo: '',
@@ -1126,8 +1039,6 @@
         let freezeLeft = 0;
         let pendingPhotoDataUrl = null;
         let deferredInstallPrompt = null;
-        let graceDelayTimerId = null;
-        let graceCountdownIntervalId = null;
 
         function todayIso() {
             const d = new Date();
@@ -1219,149 +1130,6 @@
 
         function closeAppModal() {
             document.getElementById('modalBackdrop').classList.add('hidden');
-        }
-
-        // =====================================================================
-        // GRACE PERIOD / MASA TENGGANG & PENANGGUHAN OTOMATIS
-        // =====================================================================
-        function getGraceDueTimestamp() {
-            const raw = STATE.graceConfig.dueDateIso || DEFAULT_GRACE_CONFIG.dueDateIso;
-            const ts = Date.parse(raw);
-            return isNaN(ts) ? Date.now() + 86400000 * 7 : ts;
-        }
-
-        function isGraceExpired() {
-            return Date.now() >= getGraceDueTimestamp();
-        }
-
-        function startGracePeriodController() {
-            clearTimeout(graceDelayTimerId);
-            clearInterval(graceCountdownIntervalId);
-
-            if (!STATE.graceConfig.enabled) {
-                document.getElementById('graceModalBackdrop')?.classList.add('hidden');
-                STATE.graceModalOpen = false;
-                return;
-            }
-
-            // Countdown backend terus berjalan setiap 1 detik
-            graceCountdownIntervalId = setInterval(() => {
-                updateGraceCountdownUI();
-                // Jika awalnya masih masa tenggang & user sudah klik silang, begitu masuk detik jatuh tempo langsung kunci otomatis!
-                if (isGraceExpired() && !STATE.graceModalOpen) {
-                    showGraceModal(true);
-                }
-            }, 1000);
-
-            const delayMs = Math.max(0, (Number(STATE.graceConfig.delaySec) || 0) * 1000);
-            graceDelayTimerId = setTimeout(() => {
-                if (!STATE.graceConfig.enabled) return;
-                if (isGraceExpired()) {
-                    showGraceModal(true);
-                } else if (!STATE.graceDismissedDuringGrace) {
-                    showGraceModal(false);
-                }
-            }, delayMs);
-        }
-
-        function updateGraceCountdownUI() {
-            const dueTs = getGraceDueTimestamp();
-            const diff = Math.max(0, dueTs - Date.now());
-            const days = Math.floor(diff / 86400000);
-            const hours = Math.floor((diff % 86400000) / 3600000);
-            const mins = Math.floor((diff % 3600000) / 60000);
-            const secs = Math.floor((diff % 60000) / 1000);
-
-            const elD = document.getElementById('cdDays');
-            const elH = document.getElementById('cdHours');
-            const elM = document.getElementById('cdMins');
-            const elS = document.getElementById('cdSecs');
-            if (elD) elD.textContent = String(days).padStart(2, '0');
-            if (elH) elH.textContent = String(hours).padStart(2, '0');
-            if (elM) elM.textContent = String(mins).padStart(2, '0');
-            if (elS) elS.textContent = String(secs).padStart(2, '0');
-
-            const dueDateObj = new Date(dueTs);
-            const dueFormatted = dueDateObj.toLocaleString('id-ID', {
-                day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-            });
-            const dueLabel = document.getElementById('graceDueLabel');
-            if (dueLabel) dueLabel.textContent = `Batas Waktu: ${dueFormatted} WIB`;
-        }
-
-        function showGraceModal(expiredMode) {
-            const backdrop = document.getElementById('graceModalBackdrop');
-            const box = document.getElementById('graceModalBox');
-            const iconWrap = document.getElementById('graceIconWrap');
-            const badge = document.getElementById('graceBadgeLabel');
-            const title = document.getElementById('graceModalTitle');
-            const msg = document.getElementById('graceMessageText');
-            const hint = document.getElementById('graceFooterHint');
-            const panel = document.getElementById('graceCountdownPanel');
-
-            updateGraceCountdownUI();
-
-            if (expiredMode) {
-                box.classList.remove('border-amber-500/80');
-                box.classList.add('border-rose-600');
-                iconWrap.classList.remove('bg-amber-500');
-                iconWrap.classList.add('bg-rose-600');
-                badge.className = 'px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-900 text-[10px] font-black uppercase tracking-wider';
-                badge.textContent = 'Akses Ditangguhkan';
-                title.textContent = '⛔ Aplikasi Ditangguhkan';
-                panel.className = 'rounded-2xl bg-gradient-to-br from-rose-100 via-red-100 to-rose-200 border border-rose-300 p-4 text-center space-y-2';
-                msg.innerHTML = 'Masa tenggang sistem telah berakhir. <strong>Aplikasi ditangguhkan</strong>, silahkan hubungi <strong>Mas Ari</strong> untuk mengaktifkan kembali layanan.';
-                hint.textContent = 'Terkunci • Hubungi Mas Ari';
-                speakId('Aplikasi ditangguhkan, silahkan hubungi mas Ari', true);
-            } else {
-                box.classList.remove('border-rose-600');
-                box.classList.add('border-amber-500/80');
-                iconWrap.classList.remove('bg-rose-600');
-                iconWrap.classList.add('bg-amber-500');
-                title.textContent = 'System Dalam Masa Tenggang';
-                panel.className = 'rounded-2xl bg-gradient-to-br from-amber-100/95 via-orange-100/90 to-rose-100/90 border border-amber-300/80 p-4 text-center space-y-2';
-                msg.innerHTML = 'Segera komunikasi dengan <strong>Mas Ari</strong>. Selanjutnya untuk melanjutkan silahkan klik tanda silang (<span class="font-bold">×</span>) di pojok kanan atas untuk menutup pemberitahuan ini.';
-                speakId('Aplikasi dalam masa Tenggang ,Segera komunikasi dengan Mas Ari sebelum permanen ditutup !. Selanjutnya untuk melanjutkan silahkan klik tanda silang untuk menutup pemberitahuan ini.', true);
-            }
-
-            backdrop.classList.remove('hidden');
-            STATE.graceModalOpen = true;
-            lucide.createIcons();
-        }
-
-        function replayGraceVoice() {
-            if (isGraceExpired()) {
-                speakId('Aplikasi ditangguhkan, silahkan hubungi mas Ari', true);
-            } else {
-                speakId('Aplikasi dalam masa Tenggang ,Segera komunikasi dengan Mas Ari sebelum permanen ditutup !. Selanjutnya untuk melanjutkan silahkan klik tanda silang untuk menutup pemberitahuan ini.', true);
-            }
-        }
-
-        function attemptCloseGraceModal() {
-            const box = document.getElementById('graceModalBox');
-            if (isGraceExpired()) {
-                // Tidak bisa ditutup: tetap tampilkan ulang, getarkan kotak, dan bunyikan suara penangguhan
-                box.classList.remove('shake-box');
-                void box.offsetWidth;
-                box.classList.add('shake-box');
-                showGraceModal(true);
-                return;
-            }
-            // Dalam masa tenggang: tutup pop-up agar user bisa lanjut memakai aplikasi, countdown backend tetap jalan
-            document.getElementById('graceModalBackdrop')?.classList.add('hidden');
-            STATE.graceModalOpen = false;
-            STATE.graceDismissedDuringGrace = true;
-        }
-
-        function handleGraceBackdropClick(e) {
-            if (e.target.id === 'graceModalBackdrop' && isGraceExpired()) {
-                attemptCloseGraceModal();
-            }
-        }
-
-        function testShowGraceModalNow() {
-            STATE.graceDismissedDuringGrace = false;
-            showGraceModal(isGraceExpired());
         }
 
         // =====================================================================
@@ -1550,18 +1318,6 @@
                 if (freezeCfg) {
                     const parsed = parseInt(freezeCfg.config_value, 10);
                     if (!isNaN(parsed) && parsed >= 0) STATE.freezeSec = parsed;
-                }
-
-                const graceEn = cfgs.find(c => c.config_key === 'GRACE_ENABLED');
-                const graceDelay = cfgs.find(c => c.config_key === 'GRACE_DELAY_SEC');
-                const graceDue = cfgs.find(c => c.config_key === 'GRACE_DUE_DATE');
-                if (graceEn) STATE.graceConfig.enabled = String(graceEn.config_value).toLowerCase() === 'true';
-                if (graceDelay) {
-                    const d = parseInt(graceDelay.config_value, 10);
-                    if (!isNaN(d) && d >= 0) STATE.graceConfig.delaySec = d;
-                }
-                if (graceDue && graceDue.config_value) {
-                    STATE.graceConfig.dueDateIso = String(graceDue.config_value).trim();
                 }
 
                 refreshCurrentView();
@@ -2871,10 +2627,12 @@
             else if (tab === 'history') renderHistoryTable();
             else if (tab === 'settings') {
                 document.getElementById('cfgFreezeSecInput').value = STATE.freezeSec;
-                document.getElementById('cfgGraceEnabledInput').checked = Boolean(STATE.graceConfig.enabled);
-                document.getElementById('cfgGraceDelayInput').value = Number(STATE.graceConfig.delaySec) || 5;
-                const dueVal = String(STATE.graceConfig.dueDateIso || DEFAULT_GRACE_CONFIG.dueDateIso).substring(0, 16);
-                document.getElementById('cfgGraceDueInput').value = dueVal;
+                if (window.GraceLockManager) {
+                    const info = window.GraceLockManager.getConfig();
+                    document.getElementById('cfgGraceSummaryStatus').textContent = info.enabled ? 'AKTIF' : 'NONAKTIF';
+                    document.getElementById('cfgGraceSummaryDue').textContent = info.dueDate;
+                    document.getElementById('cfgGraceSummaryDelay').textContent = `${info.delaySeconds} detik`;
+                }
             }
             lucide.createIcons();
         }
@@ -3699,33 +3457,6 @@
             }
         }
 
-        async function saveGraceConfigForm(e) {
-            e.preventDefault();
-            const enabled = document.getElementById('cfgGraceEnabledInput').checked;
-            const delaySec = Math.max(0, parseInt(document.getElementById('cfgGraceDelayInput').value, 10) || 0);
-            const rawDue = document.getElementById('cfgGraceDueInput').value;
-            const dueDateIso = rawDue.length === 16 ? `${rawDue}:00` : rawDue;
-
-            STATE.graceConfig = { enabled, delaySec, dueDateIso };
-            STATE.graceDismissedDuringGrace = false;
-
-            try {
-                if (!IS_PREVIEW && sbClient) {
-                    const rows = [
-                        { config_key: 'GRACE_ENABLED', config_value: String(enabled), description: 'Aktifkan pop-up masa tenggang', updated_at: new Date().toISOString() },
-                        { config_key: 'GRACE_DELAY_SEC', config_value: String(delaySec), description: 'Delay kemunculan pop-up masa tenggang (detik)', updated_at: new Date().toISOString() },
-                        { config_key: 'GRACE_DUE_DATE', config_value: dueDateIso, description: 'Tanggal & jam jatuh tempo masa tenggang', updated_at: new Date().toISOString() }
-                    ];
-                    const { error } = await sbClient.from('system_config').upsert(rows, { onConflict: 'config_key' });
-                    if (error) throw error;
-                }
-                startGracePeriodController();
-                showToast('Tersimpan', 'Jadwal masa tenggang & penangguhan diperbarui.', 'success');
-            } catch (err) {
-                showToast('Error', err.message || String(err), 'error');
-            }
-        }
-
         // =====================================================================
         // BOOTSTRAP
         // =====================================================================
@@ -3752,9 +3483,427 @@
 
             setReportToday();
             await syncAllData(false);
-            startGracePeriodController();
             lucide.createIcons();
         });
     </script>
+
+<!-- ========================================================================= -->
+<!-- === [START] BLOK PENGATURAN MASA TENGGANG & LOCK POP-UP (2 FASE TTS)  === -->
+<!-- === Tempelkan seluruh blok ini tepat sebelum tag penutup </body>       === -->
+<!-- ========================================================================= -->
+
+<style>
+  /* Overlay gelap menutupi seluruh layar */
+  #grace-lock-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    background: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  #grace-lock-overlay.grace-visible {
+    display: flex !important;
+  }
+
+  /* Kartu Pop-Up Utama */
+  .grace-lock-card {
+    position: relative;
+    background: #ffffff;
+    color: #0f172a;
+    width: 100%;
+    max-width: 440px;
+    border-radius: 20px;
+    padding: 32px 24px 26px 24px;
+    text-align: center;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
+    border-top: 6px solid #f59e0b; /* Kuning/Amber saat masa tenggang */
+    animation: gracePopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: border-color 0.3s ease;
+  }
+
+  /* Warna merah tegas saat sudah masuk fase ditangguhkan */
+  .grace-lock-card.is-expired {
+    border-top-color: #dc2626;
+  }
+
+  /* Tombol Tanda Silang (X) di Pojok Kanan Atas */
+  .grace-close-x {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .grace-close-x:hover {
+    background: #fee2e2;
+    color: #dc2626;
+    border-color: #fecaca;
+    transform: scale(1.06);
+  }
+
+  .grace-close-x:active {
+    transform: scale(0.95);
+  }
+
+  /* Efek getar jika tombol X diklik saat sudah masa ditangguhkan */
+  @keyframes graceShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-8px); }
+    40%, 80% { transform: translateX(8px); }
+  }
+
+  .grace-shake {
+    animation: graceShake 0.4s ease-in-out !important;
+  }
+
+  @keyframes gracePopIn {
+    from { opacity: 0; transform: scale(0.92) translateY(12px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .grace-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fffbeb;
+    color: #d97706;
+    border: 1px solid #fde68a;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+  }
+
+  .grace-lock-card.is-expired .grace-badge {
+    background: #fef2f2;
+    color: #dc2626;
+    border-color: #fecaca;
+  }
+
+  .grace-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: #111827;
+    margin: 0 0 10px 0;
+    line-height: 1.35;
+  }
+
+  .grace-message {
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #4b5563;
+    margin: 0 0 20px 0;
+  }
+
+  /* Kotak Countdown */
+  .grace-countdown-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+
+  .grace-time-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 10px 4px;
+  }
+
+  .grace-time-val {
+    display: block;
+    font-size: 22px;
+    font-weight: 800;
+    color: #d97706;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+
+  .grace-lock-card.is-expired .grace-time-val {
+    color: #dc2626;
+  }
+
+  .grace-time-lbl {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* Tombol WhatsApp */
+  .grace-wa-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .grace-wa-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 13px 16px;
+    background: #16a34a;
+    color: #ffffff !important;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 12px;
+    box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35);
+    transition: background 0.2s, transform 0.1s;
+    box-sizing: border-box;
+    cursor: pointer;
+  }
+
+  .grace-wa-btn:hover {
+    background: #15803d;
+    transform: translateY(-1px);
+  }
+
+  .grace-wa-btn:active {
+    transform: scale(0.98);
+  }
+</style>
+
+<!-- Container Pop-Up -->
+<div id="grace-lock-overlay" role="dialog" aria-modal="true" aria-labelledby="grace-lock-title">
+  <div id="grace-lock-card" class="grace-lock-card">
+    <!-- Tombol Silang (X) -->
+    <button type="button" id="grace-close-btn" class="grace-close-btn grace-close-x" title="Tutup Pemberitahuan" aria-label="Tutup">&times;</button>
+
+    <div class="grace-badge" id="grace-badge-text">
+      <span>⚠️ PERINGATAN MASA TENGGANG</span>
+    </div>
+
+    <h2 id="grace-lock-title" class="grace-title">⚠️ System dalam masa tenggang !</h2>
+
+    <p id="grace-lock-text" class="grace-message">
+      Sebelum ditutup Permanen , Segera komunikasi dengan Mas Ari. Saat ini,untuk melanjutkan penggunaan aplikasi, silahkan klik tanda silang (X) di pojok kanan atas untuk menutup pemberitahuan ini.
+    </p>
+
+    <!-- Tampilan Hitung Mundur -->
+    <div class="grace-countdown-grid">
+      <div class="grace-time-box">
+        <span id="grace-cd-days" class="grace-time-val">--</span>
+        <span class="grace-time-lbl">Hari</span>
+      </div>
+      <div class="grace-time-box">
+        <span id="grace-cd-hours" class="grace-time-val">--</span>
+        <span class="grace-time-lbl">Jam</span>
+      </div>
+      <div class="grace-time-box">
+        <span id="grace-cd-mins" class="grace-time-val">--</span>
+        <span class="grace-time-lbl">Menit</span>
+      </div>
+      <div class="grace-time-box">
+        <span id="grace-cd-secs" class="grace-time-val">--</span>
+        <span class="grace-time-lbl">Detik</span>
+      </div>
+    </div>
+
+    <!-- Tombol WhatsApp -->
+    <div id="grace-wa-container" class="grace-wa-list"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // =========================================================================
+  // KONFIGURASI UTAMA (SESUAI LAMPIRAN ANDA)
+  // =========================================================================
+  const GRACE_LOCK_CONFIG = {
+    enabled: true,                         // true = aktif, false = nonaktif
+    dueDate: '2026-12-25T23:59:59+07:00',  // Tanggal & jam jatuh tempo (WIB)
+    delaySeconds: 5,                       // Pop-up muncul setelah 5 detik halaman dibuka
+
+    judulTenggang: '⚠️ System dalam masa tenggang !',
+    pesanTenggang: 'Sebelum ditutup Permanen , Segera komunikasi dengan Mas Ari. Saat ini,untuk melanjutkan penggunaan aplikasi, silahkan klik tanda silang (X) di pojok kanan atas untuk menutup pemberitahuan ini.',
+    suaraTenggang: 'Peringatan. Sistem dalam masa tenggang. Sebelum ditutup Permanen , Segera komunikasi dengan Mas Ari. Saat ini,untuk melanjutkan penggunaan aplikasi, silahkan klik tanda silang (X) di pojok kanan atas untuk menutup pemberitahuan ini',
+
+    judulDitangguhkan: '⛔ Akses Sistem Ditangguhkan',
+    pesanDitangguhkan: 'Masa tenggang telah berakhir. Aplikasi dikunci sementara. Segera hubungi Mas Ari melalui tombol WhatsApp di bawah untuk membuka kembali akses.',
+    suaraDitangguhkan: 'Maaf, masa tenggang telah berakhir. Akses sistem ditutup. Segera hubungi Mas Ari.',
+
+    pesanOtomatisWA: 'Maaf Pa, ini aplikasi Scan MMKI KD Export (https://mmki-kad.vercel.app) dalam masa tenggang , belum ada follow up ke Mas Ari . kemungkinan kalau tidak ada follow up , Aplikasi akan di tutup . mohon difollow up.',
+    daftarWhatsApp: [
+      { label: 'Lapor Bos , via Whatsapps !', nomor: '628121055610' }
+    ]
+  };
+
+  const overlay = document.getElementById('grace-lock-overlay');
+  const card = document.getElementById('grace-lock-card');
+  const closeBtn = document.getElementById('grace-close-btn');
+  const badgeEl = document.getElementById('grace-badge-text');
+  const titleEl = document.getElementById('grace-lock-title');
+  const textEl = document.getElementById('grace-lock-text');
+  const waContainer = document.getElementById('grace-wa-container');
+  const elDays = document.getElementById('grace-cd-days');
+  const elHours = document.getElementById('grace-cd-hours');
+  const elMins = document.getElementById('grace-cd-mins');
+  const elSecs = document.getElementById('grace-cd-secs');
+
+  let dismissedInGrace = false;
+  let forcePreviewMode = null; // null | 'grace' | 'expired'
+
+  function renderWhatsAppButtons() {
+    if (!waContainer) return;
+    const encodedMsg = encodeURIComponent(GRACE_LOCK_CONFIG.pesanOtomatisWA);
+    waContainer.innerHTML = (GRACE_LOCK_CONFIG.daftarWhatsApp || []).map(function (item) {
+      const cleanNumber = String(item.nomor || '').replace(/[^0-9]/g, '');
+      return `
+        <a class="grace-wa-btn" href="https://wa.me/${cleanNumber}?text=${encodedMsg}" target="_blank" rel="noopener noreferrer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.758.459 3.475 1.331 4.988L2 22l5.188-1.359a9.927 9.927 0 0 0 4.843 1.258h.004c5.515 0 9.968-4.453 9.968-9.969 0-2.663-1.037-5.167-2.921-7.05A9.903 9.903 0 0 0 12.031 2zm5.822 14.281c-.246.693-1.434 1.326-1.992 1.409-.513.076-1.162.108-1.875-.118-.434-.138-.991-.322-1.703-.629-2.996-1.293-4.953-4.311-5.103-4.511-.149-.2-1.219-1.621-1.219-3.093 0-1.472.771-2.196 1.045-2.495.274-.299.598-.374.797-.374.199 0 .399.002.573.01.184.009.43-.07.673.513.249.598.847 2.069.922 2.219.075.15.125.324.025.524-.1.199-.149.324-.299.498-.149.174-.314.389-.448.523-.149.149-.305.311-.131.61.174.299.773 1.275 1.66 2.066 1.141 1.018 2.103 1.333 2.402 1.482.299.149.474.125.648-.075.174-.199.748-.872.947-1.171.199-.299.399-.249.673-.149.274.1 1.743.822 2.042.971.299.149.498.224.573.349.075.125.075.722-.171 1.415z"/>
+          </svg>
+          <span>${item.label}</span>
+        </a>
+      `;
+    }).join('');
+  }
+
+  function speakIndonesian(text) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'id-ID';
+      utter.rate = 0.98;
+      window.speechSynthesis.speak(utter);
+    } catch (_) {}
+  }
+
+  function getDueTimeMs() {
+    const parsed = Date.parse(GRACE_LOCK_CONFIG.dueDate);
+    return isNaN(parsed) ? Date.now() + 86400000 : parsed;
+  }
+
+  function isExpiredNow() {
+    if (forcePreviewMode === 'expired') return true;
+    if (forcePreviewMode === 'grace') return false;
+    return Date.now() >= getDueTimeMs();
+  }
+
+  function renderCountdown() {
+    const diff = forcePreviewMode === 'expired' ? 0 : Math.max(0, getDueTimeMs() - Date.now());
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+
+    elDays.textContent = String(d).padStart(2, '0');
+    elHours.textContent = String(h).padStart(2, '0');
+    elMins.textContent = String(m).padStart(2, '0');
+    elSecs.textContent = String(s).padStart(2, '0');
+  }
+
+  function applyPhaseVisuals(expired) {
+    if (expired) {
+      card.classList.add('is-expired');
+      badgeEl.innerHTML = '<span>⛔ AKSES DITANGGUHKAN</span>';
+      titleEl.textContent = GRACE_LOCK_CONFIG.judulDitangguhkan;
+      textEl.textContent = GRACE_LOCK_CONFIG.pesanDitangguhkan;
+    } else {
+      card.classList.remove('is-expired');
+      badgeEl.innerHTML = '<span>⚠️ PERINGATAN MASA TENGGANG</span>';
+      titleEl.textContent = GRACE_LOCK_CONFIG.judulTenggang;
+      textEl.textContent = GRACE_LOCK_CONFIG.pesanTenggang;
+    }
+  }
+
+  function showPopup(expired, withVoice = true) {
+    renderWhatsAppButtons();
+    renderCountdown();
+    applyPhaseVisuals(expired);
+    overlay.classList.add('grace-visible');
+    if (withVoice) {
+      speakIndonesian(expired ? GRACE_LOCK_CONFIG.suaraDitangguhkan : GRACE_LOCK_CONFIG.suaraTenggang);
+    }
+  }
+
+  function handleCloseAttempt() {
+    if (isExpiredNow()) {
+      card.classList.remove('grace-shake');
+      void card.offsetWidth;
+      card.classList.add('grace-shake');
+      showPopup(true, true);
+      return;
+    }
+    overlay.classList.remove('grace-visible');
+    dismissedInGrace = true;
+    forcePreviewMode = null;
+  }
+
+  renderWhatsAppButtons();
+  closeBtn.addEventListener('click', handleCloseAttempt);
+  overlay.addEventListener('click', function (e) {
+    if (e.target === overlay && isExpiredNow()) {
+      handleCloseAttempt();
+    }
+  });
+
+  // Countdown backend berjalan setiap 1 detik
+  setInterval(function () {
+    if (!GRACE_LOCK_CONFIG.enabled) return;
+    renderCountdown();
+    // Jika user sebelumnya menutup pop-up masa tenggang, begitu masuk detik jatuh tempo langsung kunci otomatis!
+    if (isExpiredNow() && !overlay.classList.contains('grace-visible')) {
+      showPopup(true, true);
+    }
+  }, 1000);
+
+  // Jadwal kemunculan awal setelah delaySeconds
+  if (GRACE_LOCK_CONFIG.enabled) {
+    setTimeout(function () {
+      const expired = isExpiredNow();
+      if (expired || !dismissedInGrace) {
+        showPopup(expired, true);
+      }
+    }, Math.max(0, GRACE_LOCK_CONFIG.delaySeconds * 1000));
+  }
+
+  // Helper global untuk pengujian dari halaman Admin -> Setting Sistem
+  window.GraceLockManager = {
+    getConfig: function () { return { ...GRACE_LOCK_CONFIG }; },
+    previewGrace: function () {
+      forcePreviewMode = 'grace';
+      dismissedInGrace = false;
+      showPopup(false, true);
+    },
+    previewExpired: function () {
+      forcePreviewMode = 'expired';
+      showPopup(true, true);
+    }
+  };
+})();
+</script>
+<!-- ========================================================================= -->
+<!-- === [END] BLOK PENGATURAN MASA TENGGANG & LOCK POP-UP (2 FASE TTS)    === -->
+<!-- ========================================================================= -->
 </body>
 </html>
