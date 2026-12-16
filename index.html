@@ -6,10 +6,9 @@
     <meta name="theme-color" content="#334E68">
     <title>MMKI-KD Prepare Report &amp; Poka-Yoke</title>
 
-    <!-- PWA Manifest & Icons -->
-    <link rel="manifest" href="./manifest.json">
-    <link rel="icon" href="./favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" href="./icon-192.png">
+    <!-- PWA Manifest & Icons (Self-Contained Data URI & Inline SVG) -->
+    <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22MMKI-KD%20Prepare%20Report%20%26%20Poka-Yoke%22%2C%22short_name%22%3A%22MMKI-KD%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23CBD5E1%22%2C%22theme_color%22%3A%22%232C4359%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%20192%20192'%3E%3Crect%20width%3D'192'%20height%3D'192'%20rx%3D'40'%20fill%3D'%232C4359'%2F%3E%3Cpolygon%20points%3D'32%2C56%2064%2C42%2064%2C150%2032%2C136%2044%2C96'%20fill%3D'%23F87171'%2F%3E%3Cpolygon%20points%3D'72%2C38%2092%2C28%2092%2C164%2072%2C154'%20fill%3D'%23F87171'%2F%3E%3Cpolygon%20points%3D'100%2C28%20120%2C38%20120%2C154%20100%2C164'%20fill%3D'%23F87171'%2F%3E%3Cpolygon%20points%3D'128%2C42%20160%2C56%20148%2C96%20160%2C136%20128%2C150'%20fill%3D'%23F87171'%2F%3E%3C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+    <link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100'><rect width='120' height='100' rx='22' fill='%232C4359'/><polygon points='8,26 33,15 33,85 8,74 17,50' fill='%23F87171'/><polygon points='38,13 57,5 57,95 38,87' fill='%23F87171'/><polygon points='63,5 82,13 82,87 63,95' fill='%23F87171'/><polygon points='87,15 112,26 103,50 112,74 87,85' fill='%23F87171'/></svg>" type="image/svg+xml">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -155,9 +154,15 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
-                <div class="flex items-center px-2.5 py-1 rounded-xl bg-white/60 border border-white/80 mr-0.5">
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/60 border border-white/80 mr-0.5">
+                    <span id="dbSyncDot" class="w-2 h-2 rounded-full bg-emerald-600" title="Status Koneksi"></span>
                     <span id="liveClockText" class="text-[11px] sm:text-xs font-mono-code font-bold text-slate-800 whitespace-nowrap">Live: --:--:--</span>
                 </div>
+
+                <!-- Tombol Test Suara Global -->
+                <button type="button" onclick="toggleVoice()" title="Aktif / Matikan Suara TTS" class="p-2 rounded-xl bg-white/80 hover:bg-white text-slate-800 border border-white/80 shadow-xs tactile-btn">
+                    <i id="headerVoiceIcon" data-lucide="volume-2" class="w-3.5 h-3.5 text-cyan-800"></i>
+                </button>
 
                 <!-- Tombol Install PWA (Otomatis muncul saat siap di-install) -->
                 <button type="button" id="btnInstallPwa" onclick="triggerPwaInstall()" class="hidden px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs items-center gap-1.5 tactile-btn">
@@ -165,8 +170,8 @@
                     <span class="hidden sm:inline">Install App</span>
                 </button>
 
-                <button type="button" onclick="syncAllData(true)" title="Sinkronkan Data" class="px-3 py-2 rounded-xl bg-white/80 hover:bg-white text-slate-800 text-xs font-bold border border-white/80 shadow-xs flex items-center gap-1.5 tactile-btn">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-cyan-800"></i>
+                <button type="button" id="btnSyncNow" onclick="syncAllData(true)" title="Sinkronkan Data" class="px-3 py-2 rounded-xl bg-white/80 hover:bg-white text-slate-800 text-xs font-bold border border-white/80 shadow-xs flex items-center gap-1.5 tactile-btn">
+                    <i id="syncSpinIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5 text-cyan-800"></i>
                     <span class="hidden sm:inline">Sinkronkan</span>
                 </button>
 
@@ -205,10 +210,10 @@
 
                 <!-- Pill User Aktif -->
                 <div id="activeUserPill" class="hidden items-center gap-2 bg-white/80 border border-white/80 rounded-xl px-2.5 py-1.5 shadow-xs">
-                    <div class="text-right hidden sm:block">
+                    <button type="button" onclick="navigateToActiveRoleHome()" class="text-right hidden sm:block hover:opacity-80">
                         <span id="activeUserName" class="text-xs font-extrabold text-slate-900 block leading-tight">-</span>
                         <span id="activeUserMeta" class="text-[10px] font-mono-code font-bold text-cyan-800 block leading-tight">-</span>
-                    </div>
+                    </button>
                     <button type="button" onclick="logoutCurrentUser()" title="Keluar" class="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 tactile-btn">
                         <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
                     </button>
@@ -279,7 +284,7 @@
             </div>
         </section>
 
-        <!-- 4 KPI Bento Cards (Distinct Colors & Live Progress) -->
+        <!-- 4 KPI Bento Cards -->
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
             <div class="tactile-card rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-sky-200/95 via-sky-100/90 to-blue-200/85 border-sky-300/70 flex items-center justify-between">
                 <div>
@@ -530,6 +535,7 @@
             <div class="flex items-center justify-between">
                 <span id="opStepBadge" class="px-3 py-1 rounded-full bg-[#2C4359] text-white text-[10px] font-black uppercase tracking-wider">STEP 1: SCAN PO</span>
                 <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="testTtsSample()" class="px-2.5 py-1.5 rounded-xl bg-cyan-800/15 text-cyan-950 text-[11px] font-bold tactile-btn" title="Uji Suara & Ejaan PO">Test Suara</button>
                     <button type="button" onclick="toggleVoice()" class="p-2 rounded-xl bg-white/80 text-slate-800 tactile-btn" title="Suara TTS">
                         <i id="voiceIconBtn" data-lucide="volume-2" class="w-4 h-4"></i>
                     </button>
@@ -547,7 +553,7 @@
 
             <form onsubmit="handleOperatorScanSubmit(event)" class="flex gap-2">
                 <input type="text" id="opBarcodeInput" autocomplete="off" placeholder="Scan / Ketik Barcode..." class="flex-1 tactile-card rounded-2xl px-4 py-3 text-sm font-mono-code font-bold text-slate-900 uppercase focus:outline-none">
-                <button type="submit" class="px-5 py-3 rounded-2xl bg-[#2C4359] hover:bg-[#1E3142] text-white text-xs font-extrabold tactile-btn">SCAN</button>
+                <button type="submit" id="opSubmitBtn" class="px-5 py-3 rounded-2xl bg-[#2C4359] hover:bg-[#1E3142] text-white text-xs font-extrabold tactile-btn">SCAN</button>
             </form>
 
             <!-- Panduan Rak Storage Receh -->
@@ -920,20 +926,23 @@
                 <!-- Setting Sistem & Masa Tenggang -->
                 <div id="adminTabSettings" class="admin-tab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div class="tactile-panel rounded-3xl p-5 space-y-4">
-                        <h3 class="text-base font-black text-slate-900">Setting Freeze Receh Leader</h3>
+                        <h3 class="text-base font-black text-slate-900">Setting Freeze Receh Leader &amp; Suara TTS</h3>
                         <form onsubmit="saveSystemConfigForm(event)" class="space-y-3 text-xs">
                             <div>
                                 <label class="block font-bold text-slate-700 mb-1">Durasi Freeze Cek Fisik Part Receh (Detik)</label>
                                 <input type="number" id="cfgFreezeSecInput" min="0" max="600" required class="tactile-card rounded-xl px-4 py-2.5 w-40 font-mono-code font-bold text-slate-900">
                             </div>
-                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Konfigurasi</button>
+                            <div class="flex flex-wrap gap-2 pt-1">
+                                <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#2C4359] text-white font-bold tactile-btn">Simpan Konfigurasi</button>
+                                <button type="button" onclick="testTtsSample()" class="px-4 py-2.5 rounded-xl bg-cyan-800 text-white font-bold tactile-btn">Tes Pelafalan Pe-O &amp; Angka</button>
+                            </div>
                         </form>
                     </div>
 
                     <div class="tactile-panel rounded-3xl p-5 space-y-4 border-l-4 border-l-amber-500">
                         <div>
                             <h3 class="text-base font-black text-slate-900">Pop-Up Masa Tenggang &amp; Penangguhan</h3>
-                            <p class="text-xs text-slate-600">Dikelola melalui blok mandiri di bagian bawah <code>index.html</code>.</p>
+                            <p class="text-xs text-slate-600">Dikelola melalui blok mandiri di bagian bawah file.</p>
                         </div>
                         <div class="rounded-2xl bg-white/75 border border-slate-300/60 p-3.5 text-xs space-y-1 text-slate-700">
                             <div>Status: <strong id="cfgGraceSummaryStatus" class="text-slate-900">-</strong></div>
@@ -1015,6 +1024,7 @@
             mutasiReceh: [],
             scanLogs: [],
             freezeSec: 10,
+            isProcessingScan: false,
             opSession: {
                 poOpen: false,
                 poNo: '',
@@ -1040,6 +1050,242 @@
         let pendingPhotoDataUrl = null;
         let deferredInstallPrompt = null;
 
+        // =====================================================================
+        // NATURAL INDONESIAN TEXT-TO-SPEECH (TTS) ENGINE
+        // =====================================================================
+        const DIGIT_WORDS_ID = {
+            '0': 'kosong',
+            '1': 'satu',
+            '2': 'dua',
+            '3': 'tiga',
+            '4': 'empat',
+            '5': 'lima',
+            '6': 'enam',
+            '7': 'tujuh',
+            '8': 'delapan',
+            '9': 'sembilan'
+        };
+
+        const LETTER_WORDS_ID = {
+            'A': 'a', 'B': 'be', 'C': 'ce', 'D': 'de', 'E': 'e',
+            'F': 'ef', 'G': 'ge', 'H': 'ha', 'I': 'i', 'J': 'je',
+            'K': 'ka', 'L': 'el', 'M': 'em', 'N': 'en', 'O': 'o',
+            'P': 'pe', 'Q': 'ki', 'R': 'er', 'S': 'es', 'T': 'te',
+            'U': 'u', 'V': 've', 'W': 'we', 'X': 'eks', 'Y': 'ye', 'Z': 'zet'
+        };
+
+        let cachedIndonesianVoice = null;
+        let activeSpeechQueueTimer = null;
+
+        /**
+         * Memilih voice Bahasa Indonesia paling alami (Google / Microsoft Natural / Damayanti / Gadis)
+         */
+        function resolveBestIndonesianVoice() {
+            if (!('speechSynthesis' in window)) return null;
+            const voices = window.speechSynthesis.getVoices() || [];
+            if (!voices.length) return null;
+
+            const idVoices = voices.filter(v =>
+                /id[-_]?ID/i.test(v.lang) ||
+                /\b(indonesia|indonesian|bahasa indonesia)\b/i.test(v.name)
+            );
+            if (!idVoices.length) return null;
+
+            // Urutan prioritas suara paling manusiawi (tidak robotik)
+            const preferredPatterns = [
+                /google bahasa indonesia/i,
+                /microsoft.*natural/i,
+                /gadis/i,
+                /ardi/i,
+                /damayanti/i,
+                /google/i
+            ];
+            for (const pat of preferredPatterns) {
+                const match = idVoices.find(v => pat.test(v.name));
+                if (match) {
+                    cachedIndonesianVoice = match;
+                    return match;
+                }
+            }
+            cachedIndonesianVoice = idVoices[0];
+            return cachedIndonesianVoice;
+        }
+
+        if ('speechSynthesis' in window) {
+            resolveBestIndonesianVoice();
+            window.speechSynthesis.onvoiceschanged = () => {
+                resolveBestIndonesianVoice();
+            };
+        }
+
+        /**
+         * Mengeja deretan angka panjang digit per digit (contoh: "2004621982" -> "dua kosong kosong, empat enam dua, satu sembilan delapan dua")
+         * Dikelompokkan 3-4 digit dengan jeda koma agar intonasi manusiawi seperti operator gudang membacakan nomor PO
+         */
+        function spellNumberDigitsNatural(numStr) {
+            const digits = String(numStr || '').replace(/\D/g, '').split('');
+            if (!digits.length) return '';
+            const words = digits.map(d => DIGIT_WORDS_ID[d] || d);
+
+            // Jika panjang >= 7 (seperti nomor PO 10 digit), beri jeda intonasi alami per 3-3-4 digit
+            if (words.length === 10) {
+                return `${words.slice(0, 3).join(' ')}, ${words.slice(3, 6).join(' ')}, ${words.slice(6).join(' ')}`;
+            }
+            if (words.length > 5) {
+                const chunks = [];
+                for (let i = 0; i < words.length; i += 3) {
+                    chunks.push(words.slice(i, i + 3).join(' '));
+                }
+                return chunks.join(', ');
+            }
+            return words.join(' ');
+        }
+
+        /**
+         * Mengeja kode alfanumerik (misal kode part "1375A924" atau NIK "OP001") agar tidak terbaca aneh oleh mesin TTS
+         */
+        function spellAlphanumericCode(codeStr) {
+            return String(codeStr || '')
+                .toUpperCase()
+                .split('')
+                .map(ch => {
+                    if (DIGIT_WORDS_ID[ch]) return DIGIT_WORDS_ID[ch];
+                    if (LETTER_WORDS_ID[ch]) return LETTER_WORDS_ID[ch];
+                    return ch;
+                })
+                .join(' ');
+        }
+
+        /**
+         * Mengubah teks mentah menjadi teks fonetik Bahasa Indonesia yang natural & tidak robotik
+         */
+        function normalizeTextForNaturalSpeech(rawText) {
+            let text = String(rawText || '').trim();
+            if (!text) return '';
+
+            // 1. Bersihkan simbol teknis yang membuat robot membaca "garis miring" atau "tanda seru" berlebihan
+            text = text
+                .replace(/[_/]+/g, ' ')
+                .replace(/[•|]+/g, ', ')
+                .replace(/\s*-\s*/g, ' ');
+
+            // 2. Ubah singkatan "PO" (berdiri sendiri) menjadi "Pe O" dengan jeda artikulasi jelas
+            text = text.replace(/\bPO\b/gi, 'Pe O');
+
+            // 3. Ubah singkatan teknis lain agar terucap natural dalam Bahasa Indonesia
+            text = text
+                .replace(/\bQR\b/gi, 'Kyu Er')
+                .replace(/\bSNP\b/gi, 'Es En Pe')
+                .replace(/\bNIK\b/gi, 'Nik')
+                .replace(/\bMMKI\b/gi, 'Em Em Ka I')
+                .replace(/\bKD\b/gi, 'Ka De')
+                .replace(/\bTJU\b/gi, 'Te Je U')
+                .replace(/\bOK\b/gi, 'oke')
+                .replace(/\bPCS\b/gi, 'pis')
+                .replace(/\bKBN\b/gi, 'kanban')
+                .replace(/\bWAIT_LEADER_CHECK\b/gi, 'menunggu pengecekan lider')
+                .replace(/\bLEADER\b/gi, 'lider')
+                .replace(/\bCLOSED\b/gi, 'klos')
+                .replace(/\bREJECT\b/gi, 'ditolak')
+                .replace(/\bMATCH\b/gi, 'sesuai')
+                .replace(/\bSCAN\b/gi, 'sken');
+
+            // 4. Deteksi kode part/NIK alfanumerik campuran huruf & angka (misal 1375A924, 500953S, OP001, 7R01)
+            text = text.replace(/\b(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{3,}\b/gi, match => {
+                return spellAlphanumericCode(match);
+            });
+
+            // 5. Deteksi deretan angka >= 4 digit (seperti nomor PO 2004621982) -> eja digit per digit, BUKAN nominal milyar/juta
+            text = text.replace(/\b\d{4,}\b/g, match => {
+                return spellNumberDigitsNatural(match);
+            });
+
+            // 6. Rapikan tanda baca & jeda napas agar intonasi mengalir lembut
+            text = text
+                .replace(/\s*,\s*/g, ', ')
+                .replace(/\s*\.\s*/g, '. ')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            return text;
+        }
+
+        /**
+         * Memecah kalimat panjang per klausa (titik/koma) dan membacakannya berurutan
+         * agar browser tidak memotong suara dan intonasi turun-naik secara alami
+         */
+        function speakId(text, force = false) {
+            if ((!STATE.voiceEnabled && !force) || !('speechSynthesis' in window)) return;
+            const naturalText = normalizeTextForNaturalSpeech(text);
+            if (!naturalText) return;
+
+            try {
+                clearTimeout(activeSpeechQueueTimer);
+                window.speechSynthesis.cancel();
+
+                const voice = cachedIndonesianVoice || resolveBestIndonesianVoice();
+
+                // Pisahkan berdasarkan tanda titik agar jeda antar kalimat terasa manusiawi
+                const sentences = naturalText
+                    .split(/(?<=[.!?])\s+/)
+                    .map(s => s.trim())
+                    .filter(Boolean);
+
+                const speakChunk = (idx) => {
+                    if (idx >= sentences.length) return;
+                    const utter = new SpeechSynthesisUtterance(sentences[idx]);
+                    utter.lang = 'id-ID';
+                    if (voice) utter.voice = voice;
+
+                    // Tuning prosodi agar terdengar hangat, jelas, dan tidak kaku seperti robot
+                    utter.rate = 0.93;
+                    utter.pitch = 1.03;
+                    utter.volume = 1.0;
+
+                    utter.onend = () => {
+                        if (idx + 1 < sentences.length) {
+                            activeSpeechQueueTimer = setTimeout(() => speakChunk(idx + 1), 160);
+                        }
+                    };
+                    utter.onerror = () => {
+                        if (idx + 1 < sentences.length) {
+                            activeSpeechQueueTimer = setTimeout(() => speakChunk(idx + 1), 120);
+                        }
+                    };
+
+                    window.speechSynthesis.speak(utter);
+                };
+
+                // Sedikit delay 30ms setelah cancel() mencegah bug Chrome/Android yang kadang menelan suku kata pertama
+                activeSpeechQueueTimer = setTimeout(() => speakChunk(0), 30);
+            } catch (_) {}
+        }
+
+        function testTtsSample() {
+            const sample = 'Order terbuka. PO 2004621982 tujuan Fujitrans. Silakan sken Kanban part 1375A924.';
+            speakId(sample, true);
+            showToast('Uji Suara TTS', 'Membacakan: "Pe O dua kosong kosong, empat enam dua, satu sembilan delapan dua..."');
+        }
+
+        function toggleVoice() {
+            STATE.voiceEnabled = !STATE.voiceEnabled;
+            const iconName = STATE.voiceEnabled ? 'volume-2' : 'volume-x';
+            ['voiceIconBtn', 'headerVoiceIcon'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.setAttribute('data-lucide', iconName);
+            });
+            lucide.createIcons();
+            if (STATE.voiceEnabled) {
+                speakId('Suara panduan aktif.', true);
+            } else if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            showToast('Suara Panduan', STATE.voiceEnabled ? 'Suara TTS diaktifkan' : 'Suara TTS dimatikan');
+        }
+
+        // =====================================================================
+        // UTILITAS TANGGAL, FORWARDER, & UI HELPER
+        // =====================================================================
         function todayIso() {
             const d = new Date();
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1087,25 +1333,6 @@
             return { num, label: labels[num] || `Shift ${num}` };
         }
 
-        function speakId(text, force = false) {
-            if ((!STATE.voiceEnabled && !force) || !('speechSynthesis' in window)) return;
-            try {
-                window.speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(String(text));
-                u.lang = 'id-ID';
-                u.rate = 0.98;
-                window.speechSynthesis.speak(u);
-            } catch (_) {}
-        }
-
-        function toggleVoice() {
-            STATE.voiceEnabled = !STATE.voiceEnabled;
-            const icon = document.getElementById('voiceIconBtn');
-            if (icon) icon.setAttribute('data-lucide', STATE.voiceEnabled ? 'volume-2' : 'volume-x');
-            lucide.createIcons();
-            showToast('Suara', STATE.voiceEnabled ? 'Suara aktif' : 'Suara dimatikan');
-        }
-
         function showToast(title, desc, variant = 'info') {
             const box = document.getElementById('toastBox');
             document.getElementById('toastTitle').textContent = title;
@@ -1133,7 +1360,7 @@
         }
 
         // =====================================================================
-        // PWA SERVICE WORKER & INSTALL PROMPT
+        // PWA SERVICE WORKER & INSTALL PROMPT (1-FILE BLOB SW)
         // =====================================================================
         function registerPwaSupport() {
             window.addEventListener('beforeinstallprompt', (e) => {
@@ -1153,30 +1380,26 @@
             });
 
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('./sw.js')
-                    .then((reg) => {
-                        reg.update().catch(() => {});
-                    })
-                    .catch(() => {
-                        const swCode = `
-                            const CACHE_NAME = 'mmki-kd-v2';
-                            self.addEventListener('install', (e) => self.skipWaiting());
-                            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-                            self.addEventListener('fetch', (e) => {
-                                if (e.request.method !== 'GET') return;
-                                e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-                            });
-                        `;
-                        const blob = new Blob([swCode], { type: 'application/javascript' });
-                        const swUrl = URL.createObjectURL(blob);
-                        navigator.serviceWorker.register(swUrl).catch(() => {});
+                const swCode = `
+                    const CACHE_NAME = 'mmki-kd-v3';
+                    self.addEventListener('install', () => self.skipWaiting());
+                    self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+                    self.addEventListener('fetch', (e) => {
+                        if (e.request.method !== 'GET') return;
+                        e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
                     });
+                `;
+                try {
+                    const blob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(blob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
+                } catch (_) {}
             }
         }
 
         async function triggerPwaInstall() {
             if (!deferredInstallPrompt) {
-                showToast('Install PWA', 'Gunakan menu browser (⋮) lalu pilih "Install App / Tambahkan ke Layar Utama".');
+                showToast('Install PWA', 'Gunakan menu browser lalu pilih "Install App / Tambahkan ke Layar Utama".');
                 return;
             }
             deferredInstallPrompt.prompt();
@@ -1221,14 +1444,14 @@
                 {
                     id: 1,
                     delivery_date: t,
-                    po_no: '2004560523',
+                    po_no: '2004621982',
                     part_no: '1375A924',
                     part_name: 'TANK ASSY, CONDENSER',
                     qty_order: 28,
                     snp: 12,
                     total_kanban: 3,
-                    scanned_kanban: 3,
-                    status: 'WAIT_LEADER_CHECK',
+                    scanned_kanban: 2,
+                    status: 'IN_PROGRESS',
                     leader_check: 'PENDING',
                     item_line: '00010',
                     receiving_area: '7R01',
@@ -1265,13 +1488,27 @@
                 { id: 1, created_at: `${t} 08:15:00`, part_no: '1375A924', mutation_type: 'IN', qty: 12, po_ref: 'INBOUND', pic: 'OP001', note: 'Stok awal rak receh', photo_url: '' }
             ];
             STATE.scanLogs = [
-                { id: 1, created_at: `${t} 08:30:00`, operator_nik: 'OP001', po_no: '2004560523', part_no: '1375A924', kanban_barcode: '1375A924', qr_label: '501096PAKINGRECEH', status_match: 'MATCH (+1 COUNT)', remark: 'MATCH RECEH (4 pcs)', photo_url: '' }
+                { id: 1, created_at: `${t} 08:30:00`, operator_nik: 'OP001', po_no: '2004621982', part_no: '1375A924', kanban_barcode: '1375A924', qr_label: '501096BOX00000001', status_match: 'MATCH (+1 COUNT)', remark: 'MATCH FULL (12 pcs)', photo_url: '' }
             ];
         }
 
         // =====================================================================
         // SUPABASE DATA LAYER (100% AKTIF SAAT IS_PREVIEW = false)
         // =====================================================================
+        function setSyncIndicator(status) {
+            const dot = document.getElementById('dbSyncDot');
+            const spin = document.getElementById('syncSpinIcon');
+            if (dot) {
+                dot.classList.remove('bg-emerald-600', 'bg-amber-500', 'bg-rose-600');
+                if (status === 'syncing') dot.classList.add('bg-amber-500');
+                else if (status === 'error') dot.classList.add('bg-rose-600');
+                else dot.classList.add('bg-emerald-600');
+            }
+            if (spin) {
+                spin.classList.toggle('animate-spin', status === 'syncing');
+            }
+        }
+
         async function syncAllData(notify = false) {
             if (IS_PREVIEW) {
                 loadPreviewDummyData();
@@ -1280,9 +1517,11 @@
                 return;
             }
             if (!sbClient) {
+                setSyncIndicator('error');
                 showToast('Konfigurasi Belum Lengkap', 'Isi SUPABASE_URL dan SUPABASE_ANON_KEY.', 'error');
                 return;
             }
+            setSyncIndicator('syncing');
             try {
                 const [mpRes, ordRes, usrRes, rosRes, srRes, mrRes, logRes, cfgRes] = await Promise.all([
                     sbClient.from('master_parts').select('*').order('part_no', { ascending: true }),
@@ -1301,6 +1540,8 @@
                 STATE.masterParts = mpRes.data || [];
                 STATE.orders = (ordRes.data || []).map(r => ({
                     ...r,
+                    po_no: String(r.po_no || '').trim().toUpperCase(),
+                    part_no: String(r.part_no || '').trim().toUpperCase(),
                     qty_order: Number(r.qty_order) || 0,
                     snp: Number(r.snp) || 1,
                     total_kanban: Number(r.total_kanban) || 1,
@@ -1320,15 +1561,23 @@
                     if (!isNaN(parsed) && parsed >= 0) STATE.freezeSec = parsed;
                 }
 
+                // Sinkronkan ulang reference pendingOrderRow jika Operator sedang membuka PO
+                if (STATE.opSession.poOpen && STATE.opSession.pendingOrderRow) {
+                    const refreshedRow = STATE.orders.find(o => o.id === STATE.opSession.pendingOrderRow.id);
+                    if (refreshedRow) STATE.opSession.pendingOrderRow = refreshedRow;
+                }
+
+                setSyncIndicator('ok');
                 refreshCurrentView();
                 if (notify) showToast('Tersinkron', 'Data terbaru dimuat dari Supabase.', 'success');
             } catch (err) {
+                setSyncIndicator('error');
                 showToast('Gagal Sinkron', err.message || String(err), 'error');
             }
         }
 
         // =====================================================================
-        // AUTHENTICATION (ADMIN PASSWORD + OPERATOR/LEADER NIK ONLY)
+        // AUTHENTICATION (HYBRID: SUPABASE AUTH / APP_USERS TABLE)
         // =====================================================================
         function toggleAccessMenu() {
             document.getElementById('accessDropdownMenu')?.classList.toggle('hidden');
@@ -1339,6 +1588,14 @@
             const menu = document.getElementById('accessDropdownMenu');
             if (wrap && menu && !wrap.contains(e.target)) menu.classList.add('hidden');
         });
+
+        function navigateToActiveRoleHome() {
+            if (!STATE.currentUser) return;
+            const role = String(STATE.currentUser.role || '').toLowerCase();
+            if (['operator', 'leader', 'admin'].includes(role)) {
+                navigateTo(role);
+            }
+        }
 
         function openRoleOrLogin(role) {
             if (STATE.currentUser) {
@@ -1378,11 +1635,11 @@
                         <div>
                             <span class="px-2.5 py-0.5 rounded-full bg-[#2C4359] text-white text-[10px] font-extrabold uppercase">Admin Access</span>
                             <h3 class="text-base font-black text-slate-900 mt-1.5">Login Administrator</h3>
-                            <p class="text-slate-600">Masukkan Username/NIK Admin atau Email &amp; Password.</p>
+                            <p class="text-slate-600">Masukkan Email Admin (Supabase Auth) atau Username/NIK Admin &amp; Password.</p>
                         </div>
                         <div>
-                            <label class="block font-bold text-slate-700 mb-1">Username / NIK atau Email</label>
-                            <input type="text" id="admLoginEmail" required placeholder="K00484 / admin" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 text-slate-900 focus:outline-none">
+                            <label class="block font-bold text-slate-700 mb-1">Email atau Username / NIK</label>
+                            <input type="text" id="admLoginEmail" required placeholder="admin@mmki.co.id / K00484" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2.5 text-slate-900 focus:outline-none">
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">Password</label>
@@ -1431,7 +1688,6 @@
             btn.disabled = true;
             btn.textContent = 'Memverifikasi...';
             try {
-                // 1. Jika bukan format email (atau tidak ditemukan di Supabase Auth), cek tabel app_users (role ADMIN)
                 if (!identifier.includes('@')) {
                     const { data: tblAdmin, error: tblErr } = await sbClient
                         .from('app_users')
@@ -1441,9 +1697,7 @@
                         .maybeSingle();
 
                     if (tblErr) throw tblErr;
-                    if (!tblAdmin) {
-                        throw new Error(`Username Admin "${identifier}" tidak ditemukan atau tidak aktif.`);
-                    }
+                    if (!tblAdmin) throw new Error(`Username Admin "${identifier}" tidak ditemukan atau tidak aktif.`);
                     if (String(tblAdmin.role).toUpperCase() !== 'ADMIN') {
                         throw new Error(`Akun "${identifier}" ber-role ${tblAdmin.role}, bukan ADMIN.`);
                     }
@@ -1463,10 +1717,10 @@
                     updateUserHeader();
                     navigateTo('admin');
                     showToast('Berhasil Masuk', `Selamat datang, ${STATE.currentUser.name}.`, 'success');
+                    speakId(`Selamat datang admin, ${STATE.currentUser.name}.`);
                     return;
                 }
 
-                // 2. Jika format email, gunakan Supabase Auth
                 const { data, error } = await sbClient.auth.signInWithPassword({ email: identifier, password });
                 if (error) throw error;
                 STATE.currentUser = {
@@ -1481,6 +1735,7 @@
                 updateUserHeader();
                 navigateTo('admin');
                 showToast('Berhasil Masuk', 'Sesi Admin aktif.', 'success');
+                speakId('Selamat datang administrator.');
             } catch (err) {
                 showToast('Login Gagal', err.message || 'Kredensial Admin tidak valid.', 'error');
             } finally {
@@ -1511,6 +1766,7 @@
                 closeAppModal();
                 updateUserHeader();
                 navigateTo(expectedRole.toLowerCase());
+                speakId(`Selamat datang, ${found.full_name}.`);
                 return;
             }
 
@@ -1555,7 +1811,7 @@
                 updateUserHeader();
                 navigateTo(expectedRole.toLowerCase());
                 showToast('Selamat Datang', `${data.full_name} (${shiftLabel})`, 'success');
-                speakId(`Selamat datang, ${data.full_name}`);
+                speakId(`Selamat datang, ${data.full_name}.`);
             } catch (err) {
                 showToast('Error Login', err.message || String(err), 'error');
             } finally {
@@ -1613,6 +1869,12 @@
 
             refreshCurrentView();
             lucide.createIcons();
+
+            if (targetView === 'operator') {
+                setTimeout(() => document.getElementById('opBarcodeInput')?.focus(), 80);
+            } else if (targetView === 'leader') {
+                setTimeout(() => document.getElementById('ldrBarcodeInput')?.focus(), 80);
+            }
         }
 
         function refreshCurrentView() {
@@ -1656,7 +1918,7 @@
                 const closedByFlag = String(po.leader_check || '').toUpperCase().includes('APPROVED') ||
                     po.items.every(it => String(it.status || '').toUpperCase() === 'CLOSED');
                 const allDone = po.items.length > 0 && po.items.every(it => Number(it.scanned_kanban) >= Number(it.total_kanban));
-                const anyStarted = po.items.some(it => Number(it.scanned_kanban) > 0);
+                const anyStarted = po.items.some(it => Number(it.scanned_kanban) > 0 || String(it.status || '').toUpperCase() === 'IN_PROGRESS');
 
                 if (closedByFlag) po.status = 'CLOSED';
                 else if (allDone) po.status = 'WAIT_LEADER_CHECK';
@@ -1719,7 +1981,7 @@
             if (ftWaitEl) {
                 if (ftWait > 0) {
                     ftWaitEl.textContent = `⏳ ${ftWait} Wait Leader Check`;
-                    ftWaitEl.classList.remove('hidden');
+                    ftWaitEl.className = 'font-sans text-[9px] font-extrabold text-amber-900 bg-amber-300/80 px-1.5 py-0.5 rounded-full mt-1 inline-block';
                 } else if (ftClosedFull) {
                     ftWaitEl.textContent = `✓ Approved Leader`;
                     ftWaitEl.className = 'font-sans text-[9px] font-extrabold text-emerald-950 bg-emerald-400/60 px-1.5 py-0.5 rounded-full mt-1 inline-block';
@@ -1740,7 +2002,7 @@
             if (tjuWaitEl) {
                 if (tjuWait > 0) {
                     tjuWaitEl.textContent = `⏳ ${tjuWait} Wait Leader Check`;
-                    tjuWaitEl.classList.remove('hidden');
+                    tjuWaitEl.className = 'font-sans text-[9px] font-extrabold text-amber-900 bg-amber-300/80 px-1.5 py-0.5 rounded-full mt-1 inline-block';
                 } else if (tjuClosedFull) {
                     tjuWaitEl.textContent = `✓ Approved Leader`;
                     tjuWaitEl.className = 'font-sans text-[9px] font-extrabold text-emerald-950 bg-emerald-400/60 px-1.5 py-0.5 rounded-full mt-1 inline-block';
@@ -1817,6 +2079,11 @@
                 document.getElementById('segWait').style.width = `${(cWait / gLen) * 100}%`;
                 document.getElementById('segProg').style.width = `${(cProg / gLen) * 100}%`;
                 document.getElementById('segOpen').style.width = `${(cOpen / gLen) * 100}%`;
+            } else {
+                document.getElementById('segClosed').style.width = '0%';
+                document.getElementById('segWait').style.width = '0%';
+                document.getElementById('segProg').style.width = '0%';
+                document.getElementById('segOpen').style.width = '100%';
             }
 
             const tbody = document.getElementById('reportOrderTableBody');
@@ -1972,11 +2239,13 @@
         }
 
         // =====================================================================
-        // OPERATOR POKA-YOKE ENGINE
+        // OPERATOR POKA-YOKE ENGINE (FIXED SUPABASE SYNC + NATURAL TTS)
         // =====================================================================
         function resetOperatorStation() {
             STATE.opSession = { poOpen: false, poNo: '', step: 'SCAN_PO', pendingPartNo: '', pendingInvPrefix: '', pendingOrderRow: null };
             document.getElementById('opRecehGuide')?.classList.add('hidden');
+            const fb = document.getElementById('opFeedbackBox');
+            if (fb) fb.textContent = 'Menunggu input barcode PO.';
             renderOperatorStation();
         }
 
@@ -2033,14 +2302,21 @@
             }).join('');
         }
 
-        function handleOperatorScanSubmit(e) {
+        async function handleOperatorScanSubmit(e) {
             e.preventDefault();
+            if (STATE.isProcessingScan) return;
             const inp = document.getElementById('opBarcodeInput');
             const code = inp.value.trim().toUpperCase();
             inp.value = '';
             if (!code) return;
-            processOperatorBarcode(code);
-            inp.focus();
+
+            STATE.isProcessingScan = true;
+            try {
+                await processOperatorBarcode(code);
+            } finally {
+                STATE.isProcessingScan = false;
+                inp.focus();
+            }
         }
 
         async function processOperatorBarcode(code) {
@@ -2048,27 +2324,47 @@
             const fb = document.getElementById('opFeedbackBox');
 
             if (!s.poOpen) {
-                const groups = groupOrdersByPo(STATE.orders);
-                const po = groups.find(g => g.po_no === code);
+                // Jika PO belum ketemu di cache lokal dan bukan preview, coba fetch langsung dari Supabase
+                let groups = groupOrdersByPo(STATE.orders);
+                let po = groups.find(g => g.po_no === code);
+                if (!po && !IS_PREVIEW && sbClient) {
+                    await syncAllData(false);
+                    groups = groupOrdersByPo(STATE.orders);
+                    po = groups.find(g => g.po_no === code);
+                }
+
                 if (!po) {
-                    speakId('Nomor PO tidak ditemukan');
+                    speakId('Nomor PO tidak ditemukan.');
                     showToast('PO Tidak Ada', `PO "${code}" tidak ditemukan.`, 'error');
                     fb.textContent = `PO "${code}" tidak ditemukan.`;
                     return;
                 }
                 if (po.status === 'CLOSED' || po.status === 'WAIT_LEADER_CHECK') {
-                    speakId('PO ini sudah selesai disiapkan');
+                    speakId(`PO ${po.po_no} sudah selesai disiapkan.`);
                     showToast('PO Selesai', `PO ${po.po_no} berstatus ${po.status}.`, 'error');
                     return;
                 }
+
                 s.poOpen = true;
                 s.poNo = po.po_no;
                 s.step = 'SCAN_KANBAN';
                 s.pendingPartNo = '';
                 s.pendingInvPrefix = '';
                 s.pendingOrderRow = null;
+
+                // Persist status IN_PROGRESS ke Supabase jika sebelumnya OPEN
+                const hasOpenRows = po.items.some(it => String(it.status).toUpperCase() === 'OPEN');
                 po.items.forEach(it => { if (it.status === 'OPEN') it.status = 'IN_PROGRESS'; });
-                speakId(`Order terbuka. PO ${po.po_no}. Silakan scan Kanban.`);
+                if (hasOpenRows && !IS_PREVIEW && sbClient) {
+                    await sbClient.from('orders')
+                        .update({ status: 'IN_PROGRESS' })
+                        .eq('po_no', po.po_no)
+                        .eq('status', 'OPEN')
+                        .catch(() => {});
+                }
+
+                const fwdSpeech = po.forwarder === 'FUJITRANS' ? 'tujuan Fujitrans' : po.forwarder === 'TJU / SENOPATI' ? 'tujuan Te Je U Senopati' : '';
+                speakId(`Order terbuka. PO ${po.po_no} ${fwdSpeech}. Silakan sken Kanban.`);
                 fb.textContent = `PO ${po.po_no} [${po.forwarder}] aktif. Scan barcode Part No pada Kanban.`;
                 renderOperatorStation();
                 return;
@@ -2077,13 +2373,13 @@
             if (s.step === 'SCAN_KANBAN') {
                 const row = STATE.orders.find(r => r.po_no === s.poNo && String(r.part_no).toUpperCase() === code);
                 if (!row) {
-                    speakId('Part tidak ada pada PO ini');
+                    speakId('Part tidak ada pada PO ini.');
                     showToast('Part Salah', `Part "${code}" bukan pesanan PO ${s.poNo}.`, 'error');
                     fb.textContent = `REJECT: Part "${code}" tidak terdaftar di PO ${s.poNo}.`;
                     return;
                 }
                 if (Number(row.scanned_kanban) >= Number(row.total_kanban)) {
-                    speakId('Kuota kanban part ini sudah penuh');
+                    speakId('Kuota kanban part ini sudah penuh.');
                     showToast('Kuota Penuh', `Part ${row.part_no} sudah mencapai target kanban.`, 'error');
                     return;
                 }
@@ -2105,7 +2401,7 @@
                     guide.classList.add('hidden');
                 }
 
-                speakId('Kanban sesuai. Scan QR label box.');
+                speakId('Kanban sesuai. Silakan sken QR label boks.');
                 fb.textContent = `Kanban ${row.part_no} OK. Scan QR Label Box (${s.pendingInvPrefix} + 11 karakter).`;
                 renderOperatorStation();
                 return;
@@ -2118,7 +2414,7 @@
                 const suffix = validPrefix ? code.substring(prefix.length) : '';
 
                 if (!validPrefix || suffix.length !== 11) {
-                    speakId('Label box ditolak');
+                    speakId('Label boks ditolak. Kode tidak sesuai.');
                     const reason = !validPrefix ? `Prefix harus ${prefix}` : `Bagian belakang harus 11 karakter (terbaca ${suffix.length})`;
                     showToast('Poka-Yoke Reject', reason, 'error');
                     fb.textContent = `REJECT: ${reason}.`;
@@ -2138,10 +2434,11 @@
                 const rem = Number(row.qty_order) % Number(row.snp);
                 if (suffix === 'PAKINGRECEH') {
                     if (rem === 0) {
-                        speakId('Order kelipatan utuh, tidak perlu paking receh');
+                        speakId('Order kelipatan utuh, tidak perlu paking receh.');
                         showToast('Bukan Receh', `Part ${row.part_no} tidak memiliki sisa receh.`, 'error');
                         return;
                     }
+                    speakId(`Silakan ambil foto bukti dan masukkan kuantiti receh sebanyak ${rem} pis.`);
                     openRecehEvidenceModal(row, code, rem);
                     return;
                 }
@@ -2155,7 +2452,7 @@
             openModal(`
                 <form onsubmit="submitRecehEvidence(event, ${row.id}, '${qrLabel}', ${expectedQty})" class="space-y-3 text-xs">
                     <h3 class="text-sm font-black text-slate-900">Verifikasi Box Receh (${row.part_no})</h3>
-                    <p class="text-slate-600">Ambil foto eviden fisik dan masukkan qty aktual box receh.</p>
+                    <p class="text-slate-600">Ambil foto eviden fisik dan masukkan qty aktual box receh (target: <strong>${expectedQty} Pcs</strong>).</p>
                     <div onclick="document.getElementById('recehPhotoFileInput').click()" class="cursor-pointer border-2 border-dashed border-amber-600/50 rounded-2xl p-3.5 text-center bg-white/70">
                         <span id="recehPhotoStatus" class="font-bold text-slate-900 block">Ketuk untuk Ambil / Pilih Foto Eviden</span>
                     </div>
@@ -2164,7 +2461,7 @@
                         <label class="block font-bold text-slate-700 mb-1">Qty Aktual Fisik (Pcs)</label>
                         <input type="number" id="recehActualQtyInput" required min="1" class="w-full bg-white/80 border border-slate-300 rounded-xl px-3.5 py-2 font-mono-code font-bold text-slate-900">
                     </div>
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-extrabold tactile-btn">Simpan &amp; Verifikasi Receh</button>
+                    <button type="submit" id="btnSubmitRecehEv" class="w-full py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-extrabold tactile-btn">Simpan &amp; Verifikasi Receh</button>
                 </form>
             `);
         }
@@ -2213,12 +2510,18 @@
                 return;
             }
             if (actualQty !== expectedQty) {
-                speakId('Kuantiti receh tidak sesuai');
+                speakId('Kuantiti receh tidak sesuai.');
                 showToast('Qty Salah', `Input ${actualQty} pcs tidak cocok dengan sisa receh ${expectedQty} pcs.`, 'error');
                 return;
             }
             const row = STATE.orders.find(r => r.id === rowId);
             if (!row) return;
+
+            const btn = document.getElementById('btnSubmitRecehEv');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Menyimpan...';
+            }
 
             let photoUrl = '';
             if (!IS_PREVIEW && sbClient) {
@@ -2226,6 +2529,10 @@
                     photoUrl = await uploadPhotoToSupabaseStorage(pendingPhotoDataUrl, row.po_no, row.part_no);
                 } catch (err) {
                     showToast('Upload Gagal', err.message || String(err), 'error');
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = 'Simpan & Verifikasi Receh';
+                    }
                     return;
                 }
             }
@@ -2247,10 +2554,13 @@
             }
 
             if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('orders').update({
+                const { error: updErr } = await sbClient.from('orders').update({
                     scanned_kanban: row.scanned_kanban,
                     status: row.status
                 }).eq('id', row.id);
+                if (updErr) {
+                    showToast('Error Update Order', updErr.message, 'error');
+                }
 
                 if (allPoDone) {
                     await sbClient.from('orders').update({ status: 'WAIT_LEADER_CHECK' }).eq('po_no', row.po_no);
@@ -2302,11 +2612,11 @@
 
             document.getElementById('opRecehGuide')?.classList.add('hidden');
             if (allPoDone) {
-                speakId(`PO ${row.po_no} selesai disiapkan. Menunggu verifikasi leader.`);
+                speakId(`PO ${row.po_no} selesai disiapkan. Menunggu pengecekan lider.`);
                 showToast('WAIT LEADER CHECK', `PO ${row.po_no} siap dicek Leader.`, 'success');
                 resetOperatorStation();
             } else {
-                speakId('Sesuai');
+                speakId('Sesuai.');
                 showToast('MATCH +1', `${row.part_no} (${row.scanned_kanban}/${row.total_kanban} Kbn)`, 'success');
                 STATE.opSession.step = 'SCAN_KANBAN';
                 STATE.opSession.pendingPartNo = '';
@@ -2329,7 +2639,7 @@
         }
 
         // =====================================================================
-        // LEADER DOUBLE CHECK ENGINE (23-DIGIT + FREEZE TIMER)
+        // LEADER DOUBLE CHECK ENGINE (23-DIGIT + FREEZE TIMER + NATURAL TTS)
         // =====================================================================
         function clearLeaderFreeze() {
             clearInterval(freezeIntervalId);
@@ -2343,6 +2653,8 @@
         function resetLeaderStation() {
             clearLeaderFreeze();
             STATE.ldrSession = { poOpen: false, poNo: '', frozen: false, progress: [], scanned23: [], scannedSummary: [] };
+            const fb = document.getElementById('ldrFeedbackBox');
+            if (fb) fb.textContent = 'Pilih PO pada antrean atau pindai label Kanban Customer.';
             renderLeaderStation();
         }
 
@@ -2361,14 +2673,14 @@
             return { valid: false, raw: clean };
         }
 
-        function openLeaderPo(poNo) {
+        function openLeaderPo(poNo, announceVoice = true) {
             clearLeaderFreeze();
             const groups = groupOrdersByPo(STATE.orders);
             const po = groups.find(g => g.po_no === poNo);
-            if (!po) return;
+            if (!po) return false;
             if (po.status !== 'WAIT_LEADER_CHECK') {
                 showToast('Belum Siap', `PO ${poNo} berstatus ${po.status}.`, 'error');
-                return;
+                return false;
             }
             STATE.ldrSession.poOpen = true;
             STATE.ldrSession.poNo = po.po_no;
@@ -2390,25 +2702,36 @@
                     checked: 0
                 };
             });
-            speakId(`Verifikasi PO ${po.po_no} dibuka.`);
+            if (announceVoice) {
+                speakId(`Verifikasi PO ${po.po_no} dibuka.`);
+            }
             renderLeaderStation();
+            setTimeout(() => document.getElementById('ldrBarcodeInput')?.focus(), 60);
+            return true;
         }
 
-        function handleLeaderScanSubmit(e) {
+        async function handleLeaderScanSubmit(e) {
             e.preventDefault();
+            if (STATE.isProcessingScan) return;
             const inp = document.getElementById('ldrBarcodeInput');
             const code = inp.value.trim().toUpperCase();
             inp.value = '';
             if (!code) return;
 
             if (STATE.ldrSession.frozen) {
-                speakId('Ditolak! Pastikan box yang tadi sudah di cek!');
+                speakId('Ditolak. Pastikan boks receh yang tadi sudah dicek fisik!');
                 showToast('DITOLAK', `Pastikan box yang tadi sudah dicek! Sisa freeze ${freezeLeft} detik.`, 'error');
                 inp.focus();
                 return;
             }
-            processLeaderBarcode(code);
-            inp.focus();
+
+            STATE.isProcessingScan = true;
+            try {
+                await processLeaderBarcode(code);
+            } finally {
+                STATE.isProcessingScan = false;
+                inp.focus();
+            }
         }
 
         async function processLeaderBarcode(code) {
@@ -2421,32 +2744,35 @@
                 const groups = groupOrdersByPo(STATE.orders);
                 const po = groups.find(g => g.po_no === targetPoNo);
                 if (!po) {
-                    speakId('PO tidak ditemukan');
+                    speakId('Nomor PO tidak ditemukan.');
                     showToast('Tidak Ada', `PO "${targetPoNo}" tidak ditemukan.`, 'error');
                     return;
                 }
                 if (po.status !== 'WAIT_LEADER_CHECK') {
-                    speakId('PO belum siap dicek leader');
+                    speakId('PO belum siap dicek lider.');
                     showToast('Status PO', `PO ${po.po_no} berstatus ${po.status}.`, 'error');
                     return;
                 }
-                openLeaderPo(po.po_no);
-                if (parsed.valid) await processLeaderBarcode(code);
+                // Jika langsung scan kanban 23 digit, buka PO tanpa suara ganda lalu proses kanban tersebut
+                const opened = openLeaderPo(po.po_no, !parsed.valid);
+                if (opened && parsed.valid) {
+                    await processLeaderBarcode(code);
+                }
                 return;
             }
 
             if (!parsed.valid) {
-                speakId('Salah barcode. Scan label kanban customer 23 digit.');
+                speakId('Salah barkod. Sken label kanban kastemer dua puluh tiga digit.');
                 showToast('Format Salah', 'Wajib scan barcode Kanban Customer 23 digit.', 'error');
                 return;
             }
             if (parsed.poNo !== ls.poNo) {
-                speakId(`Selesaikan PO ${ls.poNo} terlebih dahulu`);
+                speakId(`Selesaikan PO ${ls.poNo} terlebih dahulu.`);
                 showToast('PO Berbeda', `Label milik PO ${parsed.poNo}, selesaikan PO ${ls.poNo} dulu.`, 'error');
                 return;
             }
             if (ls.scanned23.includes(parsed.raw)) {
-                speakId('Label sudah pernah discan');
+                speakId('Label ini sudah pernah disken.');
                 showToast('Duplikat', `Label sequence ${parsed.seqStr} sudah discan.`, 'error');
                 return;
             }
@@ -2457,14 +2783,14 @@
                 if (idx !== -1) ls.progress[idx].itemLine = parsed.itemLine;
             }
             if (idx === -1) {
-                speakId('Item line tidak cocok');
+                speakId('Item lain tidak cocok pada PO ini.');
                 showToast('Line Salah', `Line ${parsed.itemLine} tidak ada di PO ${ls.poNo}.`, 'error');
                 return;
             }
 
             const item = ls.progress[idx];
             if (item.checked >= item.totalKanban) {
-                speakId('Kanban part ini sudah penuh');
+                speakId('Kanban part ini sudah penuh.');
                 showToast('Penuh', `Part ${item.partNo} sudah ${item.checked}/${item.totalKanban}.`, 'error');
                 return;
             }
@@ -2472,7 +2798,7 @@
             const isReceh = parsed.qtyNum < item.snp;
             const expectedQty = isReceh ? item.remQty : item.snp;
             if (parsed.qtyNum !== expectedQty) {
-                speakId('Kuantiti label tidak sesuai');
+                speakId('Kuantiti label tidak sesuai.');
                 showToast('Qty Mismatch', `Label ${parsed.qtyNum} pcs, seharusnya ${expectedQty} pcs.`, 'error');
                 return;
             }
@@ -2491,11 +2817,11 @@
                 document.getElementById('ldrRecehAlert').classList.remove('hidden');
                 document.getElementById('ldrRecehAlertMsg').textContent = `Cek fisik isi box ${item.partNo} (${parsed.qtyNum} pcs) selama ${sec} detik.`;
                 document.getElementById('ldrFreezeCounter').textContent = `${freezeLeft}s`;
-                speakId('Cek part dulu!');
+                speakId(`Perhatian, boks receh ${parsed.qtyNum} pis. Cek fisik part dulu!`);
 
                 freezeBeepId = setInterval(() => {
-                    if (ls.frozen) speakId('Cek part dulu!');
-                }, 2500);
+                    if (ls.frozen) speakId('Cek fisik part dulu!');
+                }, 3200);
 
                 freezeIntervalId = setInterval(async () => {
                     freezeLeft -= 1;
@@ -2503,7 +2829,10 @@
                     if (freezeLeft <= 0) {
                         clearLeaderFreeze();
                         if (allDone) await finalizeLeaderPo(ls.poNo, ls.scannedSummary);
-                        else renderLeaderStation();
+                        else {
+                            speakId('Waktu cek selesai, silakan lanjutkan.');
+                            renderLeaderStation();
+                        }
                     }
                 }, 1000);
                 renderLeaderStation();
@@ -2513,7 +2842,7 @@
             if (allDone) {
                 await finalizeLeaderPo(ls.poNo, ls.scannedSummary);
             } else {
-                speakId('Sesuai');
+                speakId('Sesuai.');
                 renderLeaderStation();
             }
         }
@@ -2545,7 +2874,7 @@
                 photo_url: ''
             });
 
-            speakId(`PO ${poNo} resmi disetujui leader dan closed.`);
+            speakId(`PO ${poNo} resmi disetujui lider dan dinyatakan selesai.`);
             showToast('PO CLOSED', `PO ${poNo} lolos Double Check Leader.`, 'success');
             resetLeaderStation();
         }
@@ -2940,7 +3269,7 @@
                 Delivery_Date: todayIso(),
                 Receiving_Area: '7R01',
                 Forecast_Firm: '*',
-                PO_No: '2004560525',
+                PO_No: '2004621982',
                 Item_Line: '00010',
                 Part_No: '1375A924',
                 Part_Name: 'TANK ASSY, CONDENSER',
@@ -3458,7 +3787,7 @@
         }
 
         // =====================================================================
-        // BOOTSTRAP
+        // BOOTSTRAP & REALTIME SUBSCRIPTION
         // =====================================================================
         function updateLiveClock() {
             const el = document.getElementById('liveClockText');
@@ -3483,6 +3812,16 @@
 
             setReportToday();
             await syncAllData(false);
+
+            // Auto-refresh periodik 45 detik saat produksi agar dashboard multi-device tetap sinkron
+            if (!IS_PREVIEW && sbClient) {
+                setInterval(() => {
+                    if (document.visibilityState === 'visible' && !STATE.isProcessingScan) {
+                        syncAllData(false);
+                    }
+                }, 45000);
+            }
+
             lucide.createIcons();
         });
     </script>
@@ -3531,17 +3870,15 @@
     padding: 32px 20px 24px 20px;
     text-align: center;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
-    border-top: 6px solid #f59e0b; /* Kuning/Amber saat masa tenggang */
+    border-top: 6px solid #f59e0b;
     animation: gracePopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     transition: border-color 0.3s ease;
   }
 
-  /* Warna merah tegas saat sudah masuk fase ditangguhkan */
   .grace-lock-card.is-expired {
     border-top-color: #dc2626;
   }
 
-  /* Tombol Tanda Silang (X) di Pojok Kanan Atas */
   .grace-close-x {
     position: absolute;
     top: 14px;
@@ -3573,7 +3910,6 @@
     transform: scale(0.95);
   }
 
-  /* Efek getar jika tombol X diklik saat sudah masa ditangguhkan */
   @keyframes graceShake {
     0%, 100% { transform: translateX(0); }
     20%, 60% { transform: translateX(-8px); }
@@ -3626,7 +3962,6 @@
     margin: 0 0 20px 0;
   }
 
-  /* Kotak Countdown */
   .grace-countdown-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -3663,7 +3998,6 @@
     margin-top: 4px;
   }
 
-  /* Tombol WhatsApp */
   .grace-wa-list {
     display: flex;
     flex-direction: column;
@@ -3702,7 +4036,6 @@
 <!-- Container Pop-Up -->
 <div id="grace-lock-overlay" role="dialog" aria-modal="true" aria-labelledby="grace-lock-title">
   <div id="grace-lock-card" class="grace-lock-card">
-    <!-- Tombol Silang (X) -->
     <button type="button" id="grace-close-btn" class="grace-close-btn grace-close-x" title="Tutup Pemberitahuan" aria-label="Tutup">&times;</button>
 
     <div class="grace-badge" id="grace-badge-text">
@@ -3715,7 +4048,6 @@
       Sebelum ditutup Permanen , Segera komunikasi dengan Mas Ari. Saat ini,untuk melanjutkan penggunaan aplikasi, silahkan klik tanda silang (X) di pojok kanan atas untuk menutup pemberitahuan ini.
     </p>
 
-    <!-- Tampilan Hitung Mundur -->
     <div class="grace-countdown-grid">
       <div class="grace-time-box">
         <span id="grace-cd-days" class="grace-time-val">--</span>
@@ -3735,24 +4067,20 @@
       </div>
     </div>
 
-    <!-- Tombol WhatsApp -->
     <div id="grace-wa-container" class="grace-wa-list"></div>
   </div>
 </div>
 
 <script>
 (function () {
-  // =========================================================================
-  // KONFIGURASI UTAMA (SESUAI LAMPIRAN ANDA)
-  // =========================================================================
   const GRACE_LOCK_CONFIG = {
-    enabled: true,                         // true = aktif, false = nonaktif
-    dueDate: '2026-12-25T23:59:59+07:00',  // Tanggal & jam jatuh tempo (WIB)
-    delaySeconds: 5,                       // Pop-up muncul setelah 5 detik halaman dibuka
+    enabled: true,
+    dueDate: '2026-12-25T23:59:59+07:00',
+    delaySeconds: 5,
 
     judulTenggang: '⚠️ System dalam masa tenggang !',
     pesanTenggang: 'Sebelum ditutup Permanen , Segera komunikasi dengan Mas Ari. Saat ini,untuk melanjutkan penggunaan aplikasi, silahkan klik tanda silang (X) di pojok kanan atas untuk menutup pemberitahuan ini.',
-    suaraTenggang: 'Peringatan. Sistem dalam masa tenggang. Sebelum ditutup Permanen , Segera komunikasi dengan Mas Ari. Saat ini,untuk melanjutkan penggunaan aplikasi, silahkan klik tanda silang (X) di pojok kanan atas untuk menutup pemberitahuan ini',
+    suaraTenggang: 'Peringatan. Sistem dalam masa tenggang. Sebelum ditutup permanen, segera komunikasi dengan Mas Ari. Saat ini, untuk melanjutkan penggunaan aplikasi, silakan klik tanda silang di pojok kanan atas untuk menutup pemberitahuan ini.',
 
     judulDitangguhkan: '⛔ Akses Sistem Ditangguhkan',
     pesanDitangguhkan: 'Masa tenggang telah berakhir. Aplikasi dikunci sementara. Segera hubungi Mas Ari melalui tombol WhatsApp di bawah untuk membuka kembali akses.',
@@ -3777,7 +4105,7 @@
   const elSecs = document.getElementById('grace-cd-secs');
 
   let dismissedInGrace = false;
-  let forcePreviewMode = null; // null | 'grace' | 'expired'
+  let forcePreviewMode = null;
   let voiceLoopTimer = null;
   let voiceLoopActive = false;
 
@@ -3819,13 +4147,18 @@
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = 'id-ID';
-        utter.rate = 0.98;
+        if (typeof resolveBestIndonesianVoice === 'function') {
+          const v = resolveBestIndonesianVoice();
+          if (v) utter.voice = v;
+        }
+        utter.rate = 0.94;
+        utter.pitch = 1.02;
 
         let nextScheduled = false;
         const scheduleNext = function () {
           if (nextScheduled || !voiceLoopActive || !overlay.classList.contains('grace-visible')) return;
           nextScheduled = true;
-          voiceLoopTimer = setTimeout(speakOnceAndRepeat, 1200);
+          voiceLoopTimer = setTimeout(speakOnceAndRepeat, 1400);
         };
 
         utter.onend = scheduleNext;
@@ -3833,7 +4166,6 @@
 
         window.speechSynthesis.speak(utter);
 
-        // Fallback timer khusus browser mobile yang sering tidak memicu event onend
         const estimatedMs = Math.max(4500, text.length * 75);
         voiceLoopTimer = setTimeout(function () {
           if (!window.speechSynthesis.speaking) {
@@ -3910,7 +4242,6 @@
     forcePreviewMode = null;
   }
 
-  // Unlock audio TTS otomatis di browser HP (Android/iOS) saat sentuhan pertama
   ['touchstart', 'click'].forEach(function (evtName) {
     document.addEventListener(evtName, function () {
       if (overlay.classList.contains('grace-visible') && voiceLoopActive && 'speechSynthesis' in window) {
@@ -3930,17 +4261,14 @@
     }
   });
 
-  // Countdown backend berjalan setiap 1 detik
   setInterval(function () {
     if (!GRACE_LOCK_CONFIG.enabled) return;
     renderCountdown();
-    // Jika user sebelumnya menutup pop-up masa tenggang, begitu masuk detik jatuh tempo langsung kunci otomatis!
     if (isExpiredNow() && !overlay.classList.contains('grace-visible')) {
       showPopup(true, true);
     }
   }, 1000);
 
-  // Jadwal kemunculan awal setelah delaySeconds (aman saat DOM belum/sudah siap di mobile)
   function scheduleInitialPopup() {
     if (!GRACE_LOCK_CONFIG.enabled) return;
     setTimeout(function () {
@@ -3957,7 +4285,6 @@
     scheduleInitialPopup();
   }
 
-  // Helper global untuk pengujian dari halaman Admin -> Setting Sistem
   window.GraceLockManager = {
     getConfig: function () { return { ...GRACE_LOCK_CONFIG }; },
     previewGrace: function () {
