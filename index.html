@@ -1170,7 +1170,7 @@
                 .replace(/\s*-\s*/g, ' ');
 
             // 2. Ubah singkatan "PO" (berdiri sendiri) menjadi "Pe O" dengan jeda artikulasi jelas
-            text = text.replace(/\bPO\b/gi, 'Pe O');
+            text = text.replace(/\bPO\b/gi, 'P-O');
 
             // 3. Ubah singkatan teknis lain agar terucap natural dalam Bahasa Indonesia
             text = text
@@ -1264,7 +1264,7 @@
         function testTtsSample() {
             const sample = 'Order terbuka. PO 2004621982 tujuan Fujitrans. Silakan sken Kanban part 1375A924.';
             speakId(sample, true);
-            showToast('Uji Suara TTS', 'Membacakan: "Pe O dua kosong kosong, empat enam dua, satu sembilan delapan dua..."');
+            showToast('Uji Suara TTS', 'Membacakan: "P-O dua kosong kosong, empat enam dua, satu sembilan delapan dua..."');
         }
 
         function toggleVoice() {
