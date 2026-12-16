@@ -584,7 +584,19 @@
                 </div>
                 <span id="opPoProgressBadge" class="px-3 py-1 rounded-full bg-white/80 text-xs font-mono-code font-bold text-slate-900">0 / 0</span>
             </div>
-            <div id="opPoItemsList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+            <div class="rounded-2xl border border-white/75 overflow-x-auto bg-white/60">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="uppercase text-[10px] bg-slate-200/80 text-slate-800">
+                            <th class="p-2.5">Part No &amp; Nama</th>
+                            <th class="p-2.5 text-center">SNP</th>
+                            <th class="p-2.5 text-center">Qty</th>
+                            <th class="p-2.5 text-center">Kanban</th>
+                        </tr>
+                    </thead>
+                    <tbody id="opPoItemsList" class="divide-y divide-slate-300/60 font-mono-code text-[11px]"></tbody>
+                </table>
+            </div>
         </div>
     </section>
 
@@ -762,7 +774,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3 class="text-base font-black text-slate-900">Order Delivery</h3>
-                            <p class="text-xs text-slate-600">Auto-filter area 7R &amp; firm (*) + pemetaan FUJITRANS vs TJU / SENOPATI</p>
+                            <p class="text-xs text-slate-600">Auto-filter area 7R &amp; firm (*) + pemetaan FUJITRANS vs TJU / SENOPATI (Support file release asli MMKI)</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" onclick="downloadOrderTemplate()" class="px-3 py-2 rounded-xl bg-white/80 text-slate-800 text-xs font-bold tactile-btn">Template .XLSX</button>
@@ -1077,9 +1089,6 @@
         let cachedIndonesianVoice = null;
         let activeSpeechQueueTimer = null;
 
-        /**
-         * Memilih voice Bahasa Indonesia paling alami (Google / Microsoft Natural / Damayanti / Gadis)
-         */
         function resolveBestIndonesianVoice() {
             if (!('speechSynthesis' in window)) return null;
             const voices = window.speechSynthesis.getVoices() || [];
@@ -1091,7 +1100,6 @@
             );
             if (!idVoices.length) return null;
 
-            // Urutan prioritas suara paling manusiawi (tidak robotik)
             const preferredPatterns = [
                 /google bahasa indonesia/i,
                 /microsoft.*natural/i,
@@ -1118,16 +1126,11 @@
             };
         }
 
-        /**
-         * Mengeja deretan angka panjang digit per digit (contoh: "2004621982" -> "dua kosong kosong, empat enam dua, satu sembilan delapan dua")
-         * Dikelompokkan 3-4 digit dengan jeda koma agar intonasi manusiawi seperti operator gudang membacakan nomor PO
-         */
         function spellNumberDigitsNatural(numStr) {
             const digits = String(numStr || '').replace(/\D/g, '').split('');
             if (!digits.length) return '';
             const words = digits.map(d => DIGIT_WORDS_ID[d] || d);
 
-            // Jika panjang >= 7 (seperti nomor PO 10 digit), beri jeda intonasi alami per 3-3-4 digit
             if (words.length === 10) {
                 return `${words.slice(0, 3).join(' ')}, ${words.slice(3, 6).join(' ')}, ${words.slice(6).join(' ')}`;
             }
@@ -1141,9 +1144,6 @@
             return words.join(' ');
         }
 
-        /**
-         * Mengeja kode alfanumerik (misal kode part "1375A924" atau NIK "OP001") agar tidak terbaca aneh oleh mesin TTS
-         */
         function spellAlphanumericCode(codeStr) {
             return String(codeStr || '')
                 .toUpperCase()
@@ -1156,32 +1156,26 @@
                 .join(' ');
         }
 
-        /**
-         * Mengubah teks mentah menjadi teks fonetik Bahasa Indonesia yang natural & tidak robotik
-         */
         function normalizeTextForNaturalSpeech(rawText) {
             let text = String(rawText || '').trim();
             if (!text) return '';
 
-            // 1. Bersihkan simbol teknis yang membuat robot membaca "garis miring" atau "tanda seru" berlebihan
             text = text
                 .replace(/[_/]+/g, ' ')
                 .replace(/[•|]+/g, ', ')
                 .replace(/\s*-\s*/g, ' ');
 
-            // 2. Ubah singkatan "PO" (berdiri sendiri) menjadi "Pe O" dengan jeda artikulasi jelas
             text = text.replace(/\bPO\b/gi, 'P-O');
 
-            // 3. Ubah singkatan teknis lain agar terucap natural dalam Bahasa Indonesia
             text = text
-                .replace(/\bQR\b/gi, 'Kyu Er')
+                .replace(/\bQR\b/gi, 'Kyu ar')
                 .replace(/\bSNP\b/gi, 'Es En Pe')
                 .replace(/\bNIK\b/gi, 'Nik')
                 .replace(/\bMMKI\b/gi, 'Em Em Ka I')
                 .replace(/\bKD\b/gi, 'Ka De')
                 .replace(/\bTJU\b/gi, 'Te Je U')
                 .replace(/\bOK\b/gi, 'oke')
-                .replace(/\bPCS\b/gi, 'pis')
+                .replace(/\bPCS\b/gi, 'pisis')
                 .replace(/\bKBN\b/gi, 'kanban')
                 .replace(/\bWAIT_LEADER_CHECK\b/gi, 'menunggu pengecekan lider')
                 .replace(/\bLEADER\b/gi, 'lider')
@@ -1190,17 +1184,14 @@
                 .replace(/\bMATCH\b/gi, 'sesuai')
                 .replace(/\bSCAN\b/gi, 'sken');
 
-            // 4. Deteksi kode part/NIK alfanumerik campuran huruf & angka (misal 1375A924, 500953S, OP001, 7R01)
             text = text.replace(/\b(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{3,}\b/gi, match => {
                 return spellAlphanumericCode(match);
             });
 
-            // 5. Deteksi deretan angka >= 4 digit (seperti nomor PO 2004621982) -> eja digit per digit, BUKAN nominal milyar/juta
             text = text.replace(/\b\d{4,}\b/g, match => {
                 return spellNumberDigitsNatural(match);
             });
 
-            // 6. Rapikan tanda baca & jeda napas agar intonasi mengalir lembut
             text = text
                 .replace(/\s*,\s*/g, ', ')
                 .replace(/\s*\.\s*/g, '. ')
@@ -1210,10 +1201,6 @@
             return text;
         }
 
-        /**
-         * Memecah kalimat panjang per klausa (titik/koma) dan membacakannya berurutan
-         * agar browser tidak memotong suara dan intonasi turun-naik secara alami
-         */
         function speakId(text, force = false) {
             if ((!STATE.voiceEnabled && !force) || !('speechSynthesis' in window)) return;
             const naturalText = normalizeTextForNaturalSpeech(text);
@@ -1225,7 +1212,6 @@
 
                 const voice = cachedIndonesianVoice || resolveBestIndonesianVoice();
 
-                // Pisahkan berdasarkan tanda titik agar jeda antar kalimat terasa manusiawi
                 const sentences = naturalText
                     .split(/(?<=[.!?])\s+/)
                     .map(s => s.trim())
@@ -1237,7 +1223,6 @@
                     utter.lang = 'id-ID';
                     if (voice) utter.voice = voice;
 
-                    // Tuning prosodi agar terdengar hangat, jelas, dan tidak kaku seperti robot
                     utter.rate = 0.93;
                     utter.pitch = 1.03;
                     utter.volume = 1.0;
@@ -1256,7 +1241,6 @@
                     window.speechSynthesis.speak(utter);
                 };
 
-                // Sedikit delay 30ms setelah cancel() mencegah bug Chrome/Android yang kadang menelan suku kata pertama
                 activeSpeechQueueTimer = setTimeout(() => speakChunk(0), 30);
             } catch (_) {}
         }
@@ -1284,7 +1268,7 @@
         }
 
         // =====================================================================
-        // UTILITAS TANGGAL, FORWARDER, & UI HELPER
+        // UTILITAS TANGGAL, NORMALISASI EXCEL, FORWARDER, & UI HELPER
         // =====================================================================
         function todayIso() {
             const d = new Date();
@@ -1295,6 +1279,31 @@
             const base = baseStr ? new Date(baseStr.replace(/-/g, '/')) : new Date();
             base.setDate(base.getDate() + deltaDays);
             return `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+        }
+
+        function normalizeImportDate(val) {
+            if (!val && val !== 0) return todayIso();
+            if (val instanceof Date && !isNaN(val.getTime())) {
+                return `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, '0')}-${String(val.getDate()).padStart(2, '0')}`;
+            }
+            const str = String(val).trim();
+            const digits = str.replace(/\D/g, '');
+            if (digits.length === 8) {
+                return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+            }
+            return str.substring(0, 10) || todayIso();
+        }
+
+        function normalizePoNumber(val) {
+            if (val === null || val === undefined || val === '') return '';
+            if (typeof val === 'number' && !isNaN(val)) {
+                return String(Math.round(val)).trim().toUpperCase();
+            }
+            const str = String(val).trim().toUpperCase();
+            if (/^\d+(\.\d+)?$/.test(str)) {
+                return String(Math.round(Number(str)));
+            }
+            return str;
         }
 
         function classifyForwarder(area) {
@@ -1540,7 +1549,7 @@
                 STATE.masterParts = mpRes.data || [];
                 STATE.orders = (ordRes.data || []).map(r => ({
                     ...r,
-                    po_no: String(r.po_no || '').trim().toUpperCase(),
+                    po_no: normalizePoNumber(r.po_no),
                     part_no: String(r.part_no || '').trim().toUpperCase(),
                     qty_order: Number(r.qty_order) || 0,
                     snp: Number(r.snp) || 1,
@@ -1561,7 +1570,6 @@
                     if (!isNaN(parsed) && parsed >= 0) STATE.freezeSec = parsed;
                 }
 
-                // Sinkronkan ulang reference pendingOrderRow jika Operator sedang membuka PO
                 if (STATE.opSession.poOpen && STATE.opSession.pendingOrderRow) {
                     const refreshedRow = STATE.orders.find(o => o.id === STATE.opSession.pendingOrderRow.id);
                     if (refreshedRow) STATE.opSession.pendingOrderRow = refreshedRow;
@@ -1890,7 +1898,7 @@
         function groupOrdersByPo(rows) {
             const map = {};
             (rows || []).forEach(r => {
-                const poNo = String(r.po_no || '').trim().toUpperCase();
+                const poNo = normalizePoNumber(r.po_no);
                 if (!poNo) return;
                 if (!map[poNo]) {
                     map[poNo] = {
@@ -2239,7 +2247,7 @@
         }
 
         // =====================================================================
-        // OPERATOR POKA-YOKE ENGINE (FIXED SUPABASE SYNC + NATURAL TTS)
+        // OPERATOR POKA-YOKE ENGINE (LANGSUNG BUKA PO & TABEL ORDER)
         // =====================================================================
         function resetOperatorStation() {
             STATE.opSession = { poOpen: false, poNo: '', step: 'SCAN_PO', pendingPartNo: '', pendingInvPrefix: '', pendingOrderRow: null };
@@ -2266,7 +2274,7 @@
                 return;
             }
 
-            const poRows = STATE.orders.filter(r => r.po_no === s.poNo);
+            const poRows = STATE.orders.filter(r => normalizePoNumber(r.po_no) === s.poNo);
             const firstRow = poRows[0] || {};
             const totalKbn = poRows.reduce((sum, r) => sum + (Number(r.total_kanban) || 0), 0);
             const doneKbn = poRows.reduce((sum, r) => sum + (Number(r.scanned_kanban) || 0), 0);
@@ -2290,14 +2298,18 @@
 
             document.getElementById('opPoItemsList').innerHTML = poRows.map(r => {
                 const done = Number(r.scanned_kanban) >= Number(r.total_kanban);
+                const rem = Number(r.qty_order) % Number(r.snp);
                 return `
-                    <div class="p-3 rounded-2xl bg-white/75 flex items-center justify-between text-xs font-mono-code">
-                        <div>
+                    <tr class="${done ? 'bg-emerald-50/70' : 'hover:bg-white/80'}">
+                        <td class="p-2.5">
                             <strong class="text-slate-900">${r.part_no}</strong>
-                            <div class="text-[10px] font-sans text-slate-600">${r.part_name} (SNP: ${r.snp})</div>
-                        </div>
-                        <span class="font-bold ${done ? 'text-teal-800' : 'text-rose-600'}">${r.scanned_kanban} / ${r.total_kanban}</span>
-                    </div>
+                            ${rem > 0 ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-600 text-white text-[9px] font-sans font-bold">RECEH ${rem}</span>` : ''}
+                            <div class="text-[10px] font-sans text-slate-600">${r.part_name}</div>
+                        </td>
+                        <td class="p-2.5 text-center">${r.snp}</td>
+                        <td class="p-2.5 text-center font-bold">${r.qty_order}</td>
+                        <td class="p-2.5 text-center font-black ${done ? 'text-teal-800' : 'text-rose-600'}">${r.scanned_kanban} / ${r.total_kanban}</td>
+                    </tr>
                 `;
             }).join('');
         }
@@ -2322,29 +2334,51 @@
         async function processOperatorBarcode(code) {
             const s = STATE.opSession;
             const fb = document.getElementById('opFeedbackBox');
+            const cleanCode = String(code || '').trim().toUpperCase();
 
             if (!s.poOpen) {
-                // Jika PO belum ketemu di cache lokal dan bukan preview, coba fetch langsung dari Supabase
+                if (fb) fb.textContent = `Memeriksa PO ${cleanCode}...`;
+
                 let groups = groupOrdersByPo(STATE.orders);
-                let po = groups.find(g => g.po_no === code);
+                let po = groups.find(g => g.po_no === cleanCode);
+
                 if (!po && !IS_PREVIEW && sbClient) {
                     await syncAllData(false);
                     groups = groupOrdersByPo(STATE.orders);
-                    po = groups.find(g => g.po_no === code);
+                    po = groups.find(g => g.po_no === cleanCode);
                 }
 
                 if (!po) {
+                    const matchedPartOrder = STATE.orders.find(
+                        r => String(r.part_no || '').trim().toUpperCase() === cleanCode
+                    );
+                    if (matchedPartOrder) {
+                        const msg = `"${cleanCode}" adalah kode Part No (bukan Nomor PO). Scan Nomor PO terlebih dahulu.`;
+                        speakId('Itu kode part. Silakan sken nomor Pe O terlebih dahulu.');
+                        showToast('Bukan Nomor PO', msg, 'error');
+                        if (fb) fb.textContent = msg;
+                        renderOperatorStation();
+                        return;
+                    }
+
+                    const msg = `PO "${cleanCode}" tidak ditemukan di data order.`;
                     speakId('Nomor PO tidak ditemukan.');
-                    showToast('PO Tidak Ada', `PO "${code}" tidak ditemukan.`, 'error');
-                    fb.textContent = `PO "${code}" tidak ditemukan.`;
-                    return;
-                }
-                if (po.status === 'CLOSED' || po.status === 'WAIT_LEADER_CHECK') {
-                    speakId(`PO ${po.po_no} sudah selesai disiapkan.`);
-                    showToast('PO Selesai', `PO ${po.po_no} berstatus ${po.status}.`, 'error');
+                    showToast('PO Tidak Ada', msg, 'error');
+                    if (fb) fb.textContent = msg;
+                    renderOperatorStation();
                     return;
                 }
 
+                if (po.status === 'CLOSED' || po.status === 'WAIT_LEADER_CHECK') {
+                    const msg = `PO ${po.po_no} sudah berstatus ${po.status}.`;
+                    speakId(`PO ${po.po_no} sudah selesai disiapkan.`);
+                    showToast('PO Selesai', msg, 'error');
+                    if (fb) fb.textContent = msg;
+                    renderOperatorStation();
+                    return;
+                }
+
+                // PO sesuai -> langsung buka PO & tampilkan tabel item order
                 s.poOpen = true;
                 s.poNo = po.po_no;
                 s.step = 'SCAN_KANBAN';
@@ -2352,30 +2386,44 @@
                 s.pendingInvPrefix = '';
                 s.pendingOrderRow = null;
 
-                // Persist status IN_PROGRESS ke Supabase jika sebelumnya OPEN
-                const hasOpenRows = po.items.some(it => String(it.status).toUpperCase() === 'OPEN');
-                po.items.forEach(it => { if (it.status === 'OPEN') it.status = 'IN_PROGRESS'; });
+                const hasOpenRows = po.items.some(it => String(it.status || '').toUpperCase() === 'OPEN');
+                po.items.forEach(it => {
+                    if (String(it.status || '').toUpperCase() === 'OPEN') {
+                        it.status = 'IN_PROGRESS';
+                    }
+                });
+
+                renderOperatorStation();
+                document.getElementById('opActivePoCard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+                const fwdSpeech = po.forwarder === 'FUJITRANS'
+                    ? 'tujuan Fujitrans'
+                    : po.forwarder === 'TJU / SENOPATI'
+                        ? 'tujuan Te Je U Senopati'
+                        : '';
+                speakId(`Order terbuka. PO ${po.po_no} ${fwdSpeech}. Silakan sken Kanban.`);
+                showToast('PO Terbuka', `PO ${po.po_no} (${po.items.length} item) siap di-scan.`, 'success');
+                if (fb) {
+                    fb.textContent = `PO ${po.po_no} [${po.forwarder}] terbuka (${po.items.length} item). Scan barcode Part No pada Kanban.`;
+                }
+
                 if (hasOpenRows && !IS_PREVIEW && sbClient) {
-                    await sbClient.from('orders')
+                    sbClient.from('orders')
                         .update({ status: 'IN_PROGRESS' })
                         .eq('po_no', po.po_no)
                         .eq('status', 'OPEN')
+                        .then(() => {})
                         .catch(() => {});
                 }
-
-                const fwdSpeech = po.forwarder === 'FUJITRANS' ? 'tujuan Fujitrans' : po.forwarder === 'TJU / SENOPATI' ? 'tujuan Te Je U Senopati' : '';
-                speakId(`Order terbuka. PO ${po.po_no} ${fwdSpeech}. Silakan sken Kanban.`);
-                fb.textContent = `PO ${po.po_no} [${po.forwarder}] aktif. Scan barcode Part No pada Kanban.`;
-                renderOperatorStation();
                 return;
             }
 
             if (s.step === 'SCAN_KANBAN') {
-                const row = STATE.orders.find(r => r.po_no === s.poNo && String(r.part_no).toUpperCase() === code);
+                const row = STATE.orders.find(r => r.po_no === s.poNo && String(r.part_no).toUpperCase() === cleanCode);
                 if (!row) {
                     speakId('Part tidak ada pada PO ini.');
-                    showToast('Part Salah', `Part "${code}" bukan pesanan PO ${s.poNo}.`, 'error');
-                    fb.textContent = `REJECT: Part "${code}" tidak terdaftar di PO ${s.poNo}.`;
+                    showToast('Part Salah', `Part "${cleanCode}" bukan pesanan PO ${s.poNo}.`, 'error');
+                    fb.textContent = `REJECT: Part "${cleanCode}" tidak terdaftar di PO ${s.poNo}.`;
                     return;
                 }
                 if (Number(row.scanned_kanban) >= Number(row.total_kanban)) {
@@ -2410,8 +2458,8 @@
             if (s.step === 'SCAN_INTERNAL') {
                 const row = s.pendingOrderRow;
                 const prefix = s.pendingInvPrefix;
-                const validPrefix = prefix !== '' && code.startsWith(prefix);
-                const suffix = validPrefix ? code.substring(prefix.length) : '';
+                const validPrefix = prefix !== '' && cleanCode.startsWith(prefix);
+                const suffix = validPrefix ? cleanCode.substring(prefix.length) : '';
 
                 if (!validPrefix || suffix.length !== 11) {
                     speakId('Label boks ditolak. Kode tidak sesuai.');
@@ -2423,7 +2471,7 @@
                         po_no: s.poNo,
                         part_no: row.part_no,
                         kanban_barcode: row.part_no,
-                        qr_label: code,
+                        qr_label: cleanCode,
                         status_match: 'REJECT (POKA-YOKE)',
                         remark: reason,
                         photo_url: ''
@@ -2439,11 +2487,11 @@
                         return;
                     }
                     speakId(`Silakan ambil foto bukti dan masukkan kuantiti receh sebanyak ${rem} pis.`);
-                    openRecehEvidenceModal(row, code, rem);
+                    openRecehEvidenceModal(row, cleanCode, rem);
                     return;
                 }
 
-                await commitOperatorMatch(row, code, false, Number(row.snp), '');
+                await commitOperatorMatch(row, cleanCode, false, Number(row.snp), '');
             }
         }
 
@@ -2753,7 +2801,6 @@
                     showToast('Status PO', `PO ${po.po_no} berstatus ${po.status}.`, 'error');
                     return;
                 }
-                // Jika langsung scan kanban 23 digit, buka PO tanpa suara ganda lalu proses kanban tersebut
                 const opened = openLeaderPo(po.po_no, !parsed.valid);
                 if (opened && parsed.valid) {
                     await processLeaderBarcode(code);
@@ -3103,8 +3150,8 @@
                         Object.keys(r).forEach(k => { row[k.trim().toUpperCase()] = r[k]; });
                         return {
                             id_inventory: String(row['ID_INVENTORY'] || row['ID INVENTORY'] || '').trim().toUpperCase(),
-                            part_no: String(row['PART_NO'] || row['PART NO'] || '').trim().toUpperCase(),
-                            part_name: String(row['PART_NAME'] || row['PART NAME'] || '').trim(),
+                            part_no: String(row['PART_NO'] || row['PART NO'] || row['PARTS NUMBER'] || '').trim().toUpperCase(),
+                            part_name: String(row['PART_NAME'] || row['PART NAME'] || row['PARTS NAME'] || '').trim(),
                             snp: parseInt(row['SNP'], 10) || 1
                         };
                     }).filter(x => x.part_no);
@@ -3131,7 +3178,7 @@
             reader.readAsArrayBuffer(file);
         }
 
-        // ORDER DELIVERY CRUD & IMPORT
+        // ORDER DELIVERY CRUD & IMPORT (MENDUKUNG FILE RELEASE ASLI MMKI)
         function renderAdminOrderTable() {
             const q = (document.getElementById('admSearchOrder')?.value || '').trim().toUpperCase();
             const fwd = document.getElementById('admFilterFwd')?.value || 'ALL';
@@ -3216,7 +3263,7 @@
             const area = document.getElementById('ordAreaInput').value.trim().toUpperCase();
             const payload = {
                 delivery_date: document.getElementById('ordDateInput').value,
-                po_no: document.getElementById('ordPoInput').value.trim().toUpperCase(),
+                po_no: normalizePoNumber(document.getElementById('ordPoInput').value),
                 part_no: partNo,
                 part_name: mp ? mp.part_name : (existing?.part_name || partNo),
                 qty_order: qty,
@@ -3280,121 +3327,96 @@
             XLSX.writeFile(wb, 'Template_Order_Delivery.xlsx');
         }
 
-        function normalizeImportDate(val) {
-    if (!val && val !== 0) return todayIso();
-    if (val instanceof Date && !isNaN(val.getTime())) {
-        return `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, '0')}-${String(val.getDate()).padStart(2, '0')}`;
-    }
-    const str = String(val).trim();
-    const digits = str.replace(/\D/g, '');
-    if (digits.length === 8) {
-        return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
-    }
-    return str.substring(0, 10) || todayIso();
-}
+        function onImportOrderFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
+                    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+                    const masterMap = {};
+                    STATE.masterParts.forEach(m => {
+                        masterMap[String(m.part_no || '').trim().toUpperCase()] = m;
+                    });
 
-function normalizePoNumber(val) {
-    if (val === null || val === undefined || val === '') return '';
-    if (typeof val === 'number' && !isNaN(val)) {
-        return String(Math.round(val)).trim().toUpperCase();
-    }
-    const str = String(val).trim().toUpperCase();
-    if (/^\d+(\.\d+)?$/.test(str)) {
-        return String(Math.round(Number(str)));
-    }
-    return str;
-}
+                    const headerKeys = raw.length > 0 ? Object.keys(raw[0]).map(k => k.trim().toUpperCase()) : [];
+                    const hasAreaCol = headerKeys.some(k => k.includes('RECEIVING') || k.includes('AREA'));
+                    const hasFirmCol = headerKeys.some(k => k.includes('FIRM') || k.includes('FORECAST'));
 
-function onImportOrderFile(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-        try {
-            const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
-            const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-            const masterMap = {};
-            STATE.masterParts.forEach(m => {
-                masterMap[String(m.part_no || '').trim().toUpperCase()] = m;
-            });
+                    const parsed = [];
+                    let missingMasterCount = 0;
 
-            const headerKeys = raw.length > 0 ? Object.keys(raw[0]).map(k => k.trim().toUpperCase()) : [];
-            const hasAreaCol = headerKeys.some(k => k.includes('RECEIVING') || k.includes('AREA'));
-            const hasFirmCol = headerKeys.some(k => k.includes('FIRM') || k.includes('FORECAST'));
+                    raw.forEach(r => {
+                        const row = {};
+                        Object.keys(r).forEach(k => { row[k.trim().toUpperCase()] = r[k]; });
 
-            const parsed = [];
-            let missingMasterCount = 0;
+                        const area = String(row['RECEIVING_AREA'] || row['RECEIVING AREA'] || row['AREA'] || '').trim().toUpperCase();
+                        const firm = String(row['FORECAST_FIRM'] || row['FORECAST/FIRM'] || row['FIRM'] || '').trim();
 
-            raw.forEach(r => {
-                const row = {};
-                Object.keys(r).forEach(k => { row[k.trim().toUpperCase()] = r[k]; });
+                        if (hasAreaCol && !area.startsWith('7R')) return;
+                        if (hasFirmCol && firm !== '*') return;
 
-                const area = String(row['RECEIVING_AREA'] || row['RECEIVING AREA'] || row['AREA'] || '').trim().toUpperCase();
-                const firm = String(row['FORECAST_FIRM'] || row['FORECAST/FIRM'] || row['FIRM'] || '').trim();
+                        const poNo = normalizePoNumber(row['PO_NO'] || row['PO NO'] || row['PO NUMBER'] || row['PO']);
+                        const partNo = String(row['PART_NO'] || row['PART NO'] || row['PARTS NUMBER'] || row['PART NUMBER'] || '').trim().toUpperCase();
+                        const qtyRaw = row['QTY_ORDER'] || row['QTY ORDER'] || row['ORDER QUANTITY'] || row['QTY'] || 0;
+                        const qty = parseInt(String(qtyRaw).replace(/[^\d-]/g, ''), 10) || 0;
 
-                if (hasAreaCol && !area.startsWith('7R')) return;
-                if (hasFirmCol && firm !== '*') return;
+                        if (!poNo || !partNo || qty <= 0) return;
 
-                const poNo = normalizePoNumber(row['PO_NO'] || row['PO NO'] || row['PO NUMBER'] || row['PO']);
-                const partNo = String(row['PART_NO'] || row['PART NO'] || row['PARTS NUMBER'] || row['PART NUMBER'] || '').trim().toUpperCase();
-                const qtyRaw = row['QTY_ORDER'] || row['QTY ORDER'] || row['ORDER QUANTITY'] || row['QTY'] || 0;
-                const qty = parseInt(String(qtyRaw).replace(/[^\d-]/g, ''), 10) || 0;
+                        const dVal = normalizeImportDate(row['DELIVERY_DATE'] || row['DELIVERY DATE']);
+                        const mp = masterMap[partNo];
+                        if (!mp) missingMasterCount++;
 
-                if (!poNo || !partNo || qty <= 0) return;
+                        const snp = mp ? (Number(mp.snp) || 1) : (parseInt(row['SNP'], 10) || 1);
+                        const rawItem = String(row['ITEM_LINE'] || row['ITEM LINE'] || row['ITEM'] || '').trim();
+                        const itemLine = /^\d+$/.test(rawItem) && rawItem.length < 5 ? rawItem.padStart(5, '0') : rawItem;
 
-                const dVal = normalizeImportDate(row['DELIVERY_DATE'] || row['DELIVERY DATE']);
-                const mp = masterMap[partNo];
-                if (!mp) missingMasterCount++;
+                        parsed.push({
+                            delivery_date: dVal,
+                            po_no: poNo,
+                            part_no: partNo,
+                            part_name: mp ? mp.part_name : String(row['PART_NAME'] || row['PART NAME'] || row['PARTS NAME'] || row['PART DESCRIPTION'] || partNo).trim(),
+                            qty_order: qty,
+                            snp,
+                            total_kanban: Math.ceil(qty / snp),
+                            scanned_kanban: 0,
+                            status: 'OPEN',
+                            leader_check: 'PENDING',
+                            item_line: itemLine,
+                            receiving_area: area || '7R01',
+                            forwarder: classifyForwarder(area || '7R01')
+                        });
+                    });
 
-                const snp = mp ? (Number(mp.snp) || 1) : (parseInt(row['SNP'], 10) || 1);
-                const rawItem = String(row['ITEM_LINE'] || row['ITEM LINE'] || row['ITEM'] || '').trim();
-                const itemLine = /^\d+$/.test(rawItem) && rawItem.length < 5 ? rawItem.padStart(5, '0') : rawItem;
+                    if (!parsed.length) {
+                        showToast('Terfilter Kosong', 'Pastikan ada baris dengan area berawalan 7R, firm (*), PO, Part No, dan Qty > 0.', 'error');
+                        return;
+                    }
 
-                parsed.push({
-                    delivery_date: dVal,
-                    po_no: poNo,
-                    part_no: partNo,
-                    part_name: mp ? mp.part_name : String(row['PART_NAME'] || row['PART NAME'] || row['PARTS NAME'] || row['PART DESCRIPTION'] || partNo).trim(),
-                    qty_order: qty,
-                    snp,
-                    total_kanban: Math.ceil(qty / snp),
-                    scanned_kanban: 0,
-                    status: 'OPEN',
-                    leader_check: 'PENDING',
-                    item_line: itemLine,
-                    receiving_area: area || '7R01',
-                    forwarder: classifyForwarder(area || '7R01')
-                });
-            });
+                    if (IS_PREVIEW) {
+                        parsed.forEach((p, idx) => STATE.orders.push({ id: Date.now() + idx, ...p }));
+                    } else if (sbClient) {
+                        const chunkSize = 200;
+                        for (let i = 0; i < parsed.length; i += chunkSize) {
+                            const chunk = parsed.slice(i, i + chunkSize);
+                            const { error } = await sbClient.from('orders').insert(chunk);
+                            if (error) throw error;
+                        }
+                        await syncAllData(false);
+                    }
 
-            if (!parsed.length) {
-                showToast('Terfilter Kosong', 'Pastikan ada baris dengan area berawalan 7R, firm (*), PO, Part No, dan Qty > 0.', 'error');
-                return;
-            }
-
-            if (IS_PREVIEW) {
-                parsed.forEach((p, idx) => STATE.orders.push({ id: Date.now() + idx, ...p }));
-            } else if (sbClient) {
-                const chunkSize = 200;
-                for (let i = 0; i < parsed.length; i += chunkSize) {
-                    const chunk = parsed.slice(i, i + chunkSize);
-                    const { error } = await sbClient.from('orders').insert(chunk);
-                    if (error) throw error;
+                    renderAdminOrderTable();
+                    const warnText = missingMasterCount > 0 ? ` (${missingMasterCount} part belum ada di Master Part, SNP=1)` : '';
+                    showToast('Import Order Sukses', `${parsed.length} item order diimpor${warnText}.`, 'success');
+                } catch (err) {
+                    showToast('Error Import', err.message || String(err), 'error');
+                } finally {
+                    e.target.value = '';
                 }
-                await syncAllData(false);
-            }
-
-            renderAdminOrderTable();
-            const warnText = missingMasterCount > 0 ? ` (${missingMasterCount} part belum ada di Master Part, SNP=1)` : '';
-            showToast('Import Order Sukses', `${parsed.length} item order diimpor${warnText}.`, 'success');
-        } catch (err) {
-            showToast('Error Import', err.message || String(err), 'error');
-        } finally {
-            e.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
         }
-    };
-    reader.readAsArrayBuffer(file);
-}
 
         // STORAGE RECEH
         function renderAdminReceh() {
@@ -3853,7 +3875,6 @@ function onImportOrderFile(e) {
             setReportToday();
             await syncAllData(false);
 
-            // Auto-refresh periodik 45 detik saat produksi agar dashboard multi-device tetap sinkron
             if (!IS_PREVIEW && sbClient) {
                 setInterval(() => {
                     if (document.visibilityState === 'visible' && !STATE.isProcessingScan) {
@@ -3868,11 +3889,9 @@ function onImportOrderFile(e) {
 
 <!-- ========================================================================= -->
 <!-- === [START] BLOK PENGATURAN MASA TENGGANG & LOCK POP-UP (2 FASE TTS)  === -->
-<!-- === Tempelkan seluruh blok ini tepat sebelum tag penutup </body>       === -->
 <!-- ========================================================================= -->
 
 <style>
-  /* Overlay gelap menutupi seluruh layar (Kompatibel Desktop & Mobile) */
   #grace-lock-overlay {
     position: fixed;
     top: 0;
@@ -3898,7 +3917,6 @@ function onImportOrderFile(e) {
     display: flex !important;
   }
 
-  /* Kartu Pop-Up Utama */
   .grace-lock-card {
     position: relative;
     background: #ffffff;
@@ -4073,7 +4091,6 @@ function onImportOrderFile(e) {
   }
 </style>
 
-<!-- Container Pop-Up -->
 <div id="grace-lock-overlay" role="dialog" aria-modal="true" aria-labelledby="grace-lock-title">
   <div id="grace-lock-card" class="grace-lock-card">
     <button type="button" id="grace-close-btn" class="grace-close-btn grace-close-x" title="Tutup Pemberitahuan" aria-label="Tutup">&times;</button>
@@ -4342,5 +4359,6 @@ function onImportOrderFile(e) {
 <!-- ========================================================================= -->
 <!-- === [END] BLOK PENGATURAN MASA TENGGANG & LOCK POP-UP (2 FASE TTS)    === -->
 <!-- ========================================================================= -->
+
 </body>
 </html>
