@@ -568,7 +568,7 @@
                 </div>
             </div>
 
-            <div id="opFeedbackBox" class="tactile-card rounded-2xl p-3 text-xs text-slate-700 font-medium">
+            <div id="opFeedbackBox" class="tactile-card rounded-2xl p-3.5 text-xs text-slate-700 font-medium transition-all">
                 Menunggu input barcode PO.
             </div>
         </div>
@@ -1168,14 +1168,14 @@
             text = text.replace(/\bPO\b/gi, 'P-O');
 
             text = text
-                .replace(/\bQR\b/gi, 'Kyu ar')
+                .replace(/\bQR\b/gi, 'Kyu Er')
                 .replace(/\bSNP\b/gi, 'Es En Pe')
                 .replace(/\bNIK\b/gi, 'Nik')
                 .replace(/\bMMKI\b/gi, 'Em Em Ka I')
                 .replace(/\bKD\b/gi, 'Ka De')
                 .replace(/\bTJU\b/gi, 'Te Je U')
                 .replace(/\bOK\b/gi, 'oke')
-                .replace(/\bPCS\b/gi, 'pisis')
+                .replace(/\bPCS\b/gi, 'pis')
                 .replace(/\bKBN\b/gi, 'kanban')
                 .replace(/\bWAIT_LEADER_CHECK\b/gi, 'menunggu pengecekan lider')
                 .replace(/\bLEADER\b/gi, 'lider')
@@ -2252,9 +2252,36 @@
         function resetOperatorStation() {
             STATE.opSession = { poOpen: false, poNo: '', step: 'SCAN_PO', pendingPartNo: '', pendingInvPrefix: '', pendingOrderRow: null };
             document.getElementById('opRecehGuide')?.classList.add('hidden');
-            const fb = document.getElementById('opFeedbackBox');
-            if (fb) fb.textContent = 'Menunggu input barcode PO.';
+            setOperatorFeedback('Menunggu input barcode PO.', 'neutral');
             renderOperatorStation();
+        }
+
+        function setOperatorFeedback(message, type = 'neutral') {
+            const fb = document.getElementById('opFeedbackBox');
+            if (!fb) return;
+            fb.className = 'rounded-2xl p-3.5 text-xs transition-all border ';
+            if (type === 'error') {
+                fb.className += 'bg-rose-600 text-white border-rose-700 font-bold shadow-md';
+            } else if (type === 'success') {
+                fb.className += 'bg-emerald-700 text-white border-emerald-800 font-bold shadow-sm';
+            } else if (type === 'warn') {
+                fb.className += 'bg-amber-500 text-slate-950 border-amber-600 font-bold shadow-sm';
+            } else {
+                fb.className += 'tactile-card text-slate-700 border-white/80 font-medium';
+            }
+            fb.textContent = message;
+        }
+
+        function isCurrentKanbanReceh(row) {
+            const qty = Number(row.qty_order) || 0;
+            const snp = Number(row.snp) || 1;
+            const rem = qty % snp;
+            if (rem <= 0) return { isReceh: false, remQty: 0 };
+            const totalKbn = Number(row.total_kanban) || Math.ceil(qty / snp);
+            const scannedKbn = Number(row.scanned_kanban) || 0;
+            // Box ke-N (kanban terakhir) adalah box receh
+            const isLastKanban = (scannedKbn + 1) >= totalKbn;
+            return { isReceh: isLastKanban, remQty: rem };
         }
 
         function renderOperatorStation() {
@@ -2297,8 +2324,10 @@
             }
 
             document.getElementById('opPoItemsList').innerHTML = poRows.map(r => {
-                const done = Number(r.scanned_kanban) >= Number(r.total_kanban);
-                const rem = Number(r.qty_order) % Number(r.snp);
+                const tk = Number(r.total_kanban) || 1;
+                const sk = Math.min(tk, Number(r.scanned_kanban) || 0);
+                const done = sk >= tk;
+                const rem = (Number(r.qty_order) || 0) % (Number(r.snp) || 1);
                 return `
                     <tr class="${done ? 'bg-emerald-50/70' : 'hover:bg-white/80'}">
                         <td class="p-2.5">
@@ -2308,7 +2337,7 @@
                         </td>
                         <td class="p-2.5 text-center">${r.snp}</td>
                         <td class="p-2.5 text-center font-bold">${r.qty_order}</td>
-                        <td class="p-2.5 text-center font-black ${done ? 'text-teal-800' : 'text-rose-600'}">${r.scanned_kanban} / ${r.total_kanban}</td>
+                        <td class="p-2.5 text-center font-black ${done ? 'text-teal-800' : 'text-rose-600'}">${sk} / ${tk}</td>
                     </tr>
                 `;
             }).join('');
@@ -2333,11 +2362,10 @@
 
         async function processOperatorBarcode(code) {
             const s = STATE.opSession;
-            const fb = document.getElementById('opFeedbackBox');
             const cleanCode = String(code || '').trim().toUpperCase();
 
             if (!s.poOpen) {
-                if (fb) fb.textContent = `Memeriksa PO ${cleanCode}...`;
+                setOperatorFeedback(`Memeriksa PO ${cleanCode}...`, 'neutral');
 
                 let groups = groupOrdersByPo(STATE.orders);
                 let po = groups.find(g => g.po_no === cleanCode);
@@ -2353,27 +2381,27 @@
                         r => String(r.part_no || '').trim().toUpperCase() === cleanCode
                     );
                     if (matchedPartOrder) {
-                        const msg = `"${cleanCode}" adalah kode Part No (bukan Nomor PO). Scan Nomor PO terlebih dahulu.`;
-                        speakId('Itu kode part. Silakan sken nomor Pe O terlebih dahulu.');
+                        const msg = `DITOLAK: "${cleanCode}" adalah kode Part No (bukan Nomor PO). Scan Nomor PO terlebih dahulu.`;
+                        speakId('Ditolak. Itu kode part, silakan sken nomor Pe O terlebih dahulu.');
                         showToast('Bukan Nomor PO', msg, 'error');
-                        if (fb) fb.textContent = msg;
+                        setOperatorFeedback(msg, 'error');
                         renderOperatorStation();
                         return;
                     }
 
-                    const msg = `PO "${cleanCode}" tidak ditemukan di data order.`;
+                    const msg = `DITOLAK: Nomor PO "${cleanCode}" tidak ditemukan di data order.`;
                     speakId('Nomor PO tidak ditemukan.');
                     showToast('PO Tidak Ada', msg, 'error');
-                    if (fb) fb.textContent = msg;
+                    setOperatorFeedback(msg, 'error');
                     renderOperatorStation();
                     return;
                 }
 
                 if (po.status === 'CLOSED' || po.status === 'WAIT_LEADER_CHECK') {
-                    const msg = `PO ${po.po_no} sudah berstatus ${po.status}.`;
+                    const msg = `DITOLAK: PO ${po.po_no} sudah berstatus ${po.status} (tidak bisa ditambah scan).`;
                     speakId(`PO ${po.po_no} sudah selesai disiapkan.`);
                     showToast('PO Selesai', msg, 'error');
-                    if (fb) fb.textContent = msg;
+                    setOperatorFeedback(msg, 'error');
                     renderOperatorStation();
                     return;
                 }
@@ -2403,9 +2431,7 @@
                         : '';
                 speakId(`Order terbuka. PO ${po.po_no} ${fwdSpeech}. Silakan sken Kanban.`);
                 showToast('PO Terbuka', `PO ${po.po_no} (${po.items.length} item) siap di-scan.`, 'success');
-                if (fb) {
-                    fb.textContent = `PO ${po.po_no} [${po.forwarder}] terbuka (${po.items.length} item). Scan barcode Part No pada Kanban.`;
-                }
+                setOperatorFeedback(`PO ${po.po_no} [${po.forwarder}] terbuka (${po.items.length} item). Scan barcode Part No pada Kanban.`, 'success');
 
                 if (hasOpenRows && !IS_PREVIEW && sbClient) {
                     sbClient.from('orders')
@@ -2421,51 +2447,117 @@
             if (s.step === 'SCAN_KANBAN') {
                 const row = STATE.orders.find(r => r.po_no === s.poNo && String(r.part_no).toUpperCase() === cleanCode);
                 if (!row) {
-                    speakId('Part tidak ada pada PO ini.');
-                    showToast('Part Salah', `Part "${cleanCode}" bukan pesanan PO ${s.poNo}.`, 'error');
-                    fb.textContent = `REJECT: Part "${cleanCode}" tidak terdaftar di PO ${s.poNo}.`;
+                    const reason = `Part "${cleanCode}" tidak terdaftar pada PO ${s.poNo}.`;
+                    speakId('Ditolak. Part tidak ada pada PO ini.');
+                    showToast('Part Salah', reason, 'error');
+                    setOperatorFeedback(`REJECT: ${reason}`, 'error');
+                    await writeScanLog({
+                        operator_nik: STATE.currentUser?.username || 'OP001',
+                        po_no: s.poNo,
+                        part_no: cleanCode,
+                        kanban_barcode: cleanCode,
+                        qr_label: '-',
+                        status_match: 'REJECT (PART SALAH)',
+                        remark: reason,
+                        photo_url: ''
+                    });
                     return;
                 }
                 if (Number(row.scanned_kanban) >= Number(row.total_kanban)) {
-                    speakId('Kuota kanban part ini sudah penuh.');
-                    showToast('Kuota Penuh', `Part ${row.part_no} sudah mencapai target kanban.`, 'error');
+                    const reason = `Kuota kanban Part ${row.part_no} sudah penuh (${row.scanned_kanban}/${row.total_kanban} Kbn).`;
+                    speakId('Ditolak. Kuota kanban part ini sudah penuh.');
+                    showToast('Kuota Penuh', reason, 'error');
+                    setOperatorFeedback(`REJECT: ${reason}`, 'error');
+                    await writeScanLog({
+                        operator_nik: STATE.currentUser?.username || 'OP001',
+                        po_no: s.poNo,
+                        part_no: row.part_no,
+                        kanban_barcode: cleanCode,
+                        qr_label: '-',
+                        status_match: 'REJECT (KUOTA PENUH)',
+                        remark: reason,
+                        photo_url: ''
+                    });
                     return;
                 }
                 const master = STATE.masterParts.find(m => String(m.part_no).toUpperCase() === row.part_no.toUpperCase());
+                if (!master || !String(master.id_inventory || '').trim()) {
+                    const reason = `Part ${row.part_no} belum memiliki ID Inventory di Master Part. Hubungi Admin.`;
+                    speakId('Master part belum terdaftar.');
+                    showToast('Master Part Kosong', reason, 'error');
+                    setOperatorFeedback(`REJECT: ${reason}`, 'error');
+                    return;
+                }
+
                 s.pendingPartNo = row.part_no;
-                s.pendingInvPrefix = master ? String(master.id_inventory || '').toUpperCase() : '';
+                s.pendingInvPrefix = String(master.id_inventory || '').trim().toUpperCase();
                 s.pendingOrderRow = row;
                 s.step = 'SCAN_INTERNAL';
 
-                const rem = Number(row.qty_order) % Number(row.snp);
+                const recehCheck = isCurrentKanbanReceh(row);
                 const guide = document.getElementById('opRecehGuide');
-                if (rem > 0) {
+                if (recehCheck.isReceh) {
                     const sr = STATE.stockReceh.find(x => String(x.part_no).toUpperCase() === row.part_no.toUpperCase());
-                    document.getElementById('opRecehNeedQty').textContent = `Receh: ${rem} Pcs`;
+                    document.getElementById('opRecehNeedQty').textContent = `Receh: ${recehCheck.remQty} Pcs`;
                     document.getElementById('opRecehRak').textContent = sr ? sr.lokasi_rak : 'RAK-RECEH';
                     document.getElementById('opRecehStock').textContent = sr ? `${sr.stock_qty} Pcs` : '0 Pcs';
                     guide.classList.remove('hidden');
+                    speakId(`Kanban sesuai. Perhatian, ini part receh ${recehCheck.remQty} pis. Sken QR label paking receh.`);
+                    setOperatorFeedback(`Kanban ${row.part_no} OK [BOX RECEH ${recehCheck.remQty} PCS]. Wajib scan QR: ${s.pendingInvPrefix}PAKINGRECEH`, 'warn');
                 } else {
                     guide.classList.add('hidden');
+                    speakId('Kanban sesuai. Silakan sken QR label boks.');
+                    setOperatorFeedback(`Kanban ${row.part_no} OK. Scan QR Label Box (${s.pendingInvPrefix} + 11 karakter).`, 'success');
                 }
 
-                speakId('Kanban sesuai. Silakan sken QR label boks.');
-                fb.textContent = `Kanban ${row.part_no} OK. Scan QR Label Box (${s.pendingInvPrefix} + 11 karakter).`;
                 renderOperatorStation();
                 return;
             }
 
             if (s.step === 'SCAN_INTERNAL') {
                 const row = s.pendingOrderRow;
+                if (!row) {
+                    resetOperatorStation();
+                    return;
+                }
+
+                // Cek ulang kuota agar tidak pernah melebihi total_kanban (mencegah 2/1 Kbn)
+                if (Number(row.scanned_kanban) >= Number(row.total_kanban)) {
+                    const reason = `Kuota kanban Part ${row.part_no} sudah penuh (${row.scanned_kanban}/${row.total_kanban}).`;
+                    speakId('Kuota kanban sudah penuh.');
+                    showToast('Kuota Penuh', reason, 'error');
+                    setOperatorFeedback(`REJECT: ${reason}`, 'error');
+                    s.step = 'SCAN_KANBAN';
+                    s.pendingPartNo = '';
+                    s.pendingInvPrefix = '';
+                    s.pendingOrderRow = null;
+                    renderOperatorStation();
+                    return;
+                }
+
                 const prefix = s.pendingInvPrefix;
                 const validPrefix = prefix !== '' && cleanCode.startsWith(prefix);
                 const suffix = validPrefix ? cleanCode.substring(prefix.length) : '';
+                const recehCheck = isCurrentKanbanReceh(row);
 
                 if (!validPrefix || suffix.length !== 11) {
+                    let reason = '';
+                    if (!validPrefix) {
+                        const scannedPrefix = cleanCode.substring(0, Math.max(prefix.length, 6));
+                        const matchedOtherMaster = STATE.masterParts.find(
+                            m => m.id_inventory && cleanCode.startsWith(String(m.id_inventory).toUpperCase())
+                        );
+                        reason = matchedOtherMaster
+                            ? `Salah Part! QR milik ${matchedOtherMaster.part_no} (Prefix ${matchedOtherMaster.id_inventory}), seharusnya Part ${row.part_no} (Prefix ${prefix}).`
+                            : `Prefix QR salah! Terbaca "${scannedPrefix}", seharusnya diawali "${prefix}" untuk Part ${row.part_no}.`;
+                    } else {
+                        reason = `Format QR salah! Setelah prefix "${prefix}" harus tepat 11 karakter (terbaca ${suffix.length} karakter: "${suffix}").`;
+                    }
+
                     speakId('Label boks ditolak. Kode tidak sesuai.');
-                    const reason = !validPrefix ? `Prefix harus ${prefix}` : `Bagian belakang harus 11 karakter (terbaca ${suffix.length})`;
-                    showToast('Poka-Yoke Reject', reason, 'error');
-                    fb.textContent = `REJECT: ${reason}.`;
+                    showToast('QR Ditolak (Tidak Dihitung)', reason, 'error');
+                    setOperatorFeedback(`REJECT (TIDAK DIHITUNG): ${reason}`, 'error');
+
                     await writeScanLog({
                         operator_nik: STATE.currentUser?.username || 'OP001',
                         po_no: s.poNo,
@@ -2479,15 +2571,48 @@
                     return;
                 }
 
-                const rem = Number(row.qty_order) % Number(row.snp);
-                if (suffix === 'PAKINGRECEH') {
-                    if (rem === 0) {
-                        speakId('Order kelipatan utuh, tidak perlu paking receh.');
-                        showToast('Bukan Receh', `Part ${row.part_no} tidak memiliki sisa receh.`, 'error');
+                // Validasi khusus Box Receh vs Box Full
+                if (recehCheck.isReceh) {
+                    if (suffix !== 'PAKINGRECEH') {
+                        const reason = `Box terakhir ini adalah PART RECEH (${recehCheck.remQty} Pcs). Wajib scan QR "${prefix}PAKINGRECEH", bukan label box utuh ("${cleanCode}").`;
+                        speakId(`Ditolak. Ini boks receh ${recehCheck.remQty} pis. Wajib sken label paking receh.`);
+                        showToast('Wajib Label Receh', reason, 'error');
+                        setOperatorFeedback(`REJECT RECEH: ${reason}`, 'error');
+                        await writeScanLog({
+                            operator_nik: STATE.currentUser?.username || 'OP001',
+                            po_no: s.poNo,
+                            part_no: row.part_no,
+                            kanban_barcode: row.part_no,
+                            qr_label: cleanCode,
+                            status_match: 'REJECT (WAJIB RECEH)',
+                            remark: reason,
+                            photo_url: ''
+                        });
                         return;
                     }
-                    speakId(`Silakan ambil foto bukti dan masukkan kuantiti receh sebanyak ${rem} pis.`);
-                    openRecehEvidenceModal(row, cleanCode, rem);
+                    speakId(`Terdeteksi part receh ${recehCheck.remQty} pis. Ambil foto bukti dan masukkan kuantiti receh.`);
+                    setOperatorFeedback(`Box Receh ${row.part_no} (${recehCheck.remQty} Pcs) terdeteksi. Lengkapi foto & qty aktual.`, 'warn');
+                    openRecehEvidenceModal(row, cleanCode, recehCheck.remQty);
+                    return;
+                }
+
+                if (suffix === 'PAKINGRECEH') {
+                    const reason = recehCheck.remQty === 0
+                        ? `Part ${row.part_no} order kelipatan utuh (tidak ada sisa receh), tidak boleh scan PAKINGRECEH.`
+                        : `Masih box utuh (${row.snp} Pcs). Scan label box utuh dulu, PAKINGRECEH hanya untuk box ke-${row.total_kanban} (${recehCheck.remQty} Pcs).`;
+                    speakId('Ditolak. Bukan giliran boks receh.');
+                    showToast('Bukan Box Receh', reason, 'error');
+                    setOperatorFeedback(`REJECT: ${reason}`, 'error');
+                    await writeScanLog({
+                        operator_nik: STATE.currentUser?.username || 'OP001',
+                        po_no: s.poNo,
+                        part_no: row.part_no,
+                        kanban_barcode: row.part_no,
+                        qr_label: cleanCode,
+                        status_match: 'REJECT (BUKAN RECEH)',
+                        remark: reason,
+                        photo_url: ''
+                    });
                     return;
                 }
 
@@ -2590,8 +2715,15 @@
         }
 
         async function commitOperatorMatch(row, qrLabel, isReceh, qtyVer, photoUrl) {
-            const nextScanned = Number(row.scanned_kanban) + 1;
-            const itemDone = nextScanned >= Number(row.total_kanban);
+            const totalKbn = Number(row.total_kanban) || 1;
+            const currentScanned = Number(row.scanned_kanban) || 0;
+            if (currentScanned >= totalKbn) {
+                showToast('Kuota Penuh', `Part ${row.part_no} sudah mencapai batas ${totalKbn} Kanban.`, 'error');
+                return;
+            }
+
+            const nextScanned = Math.min(totalKbn, currentScanned + 1);
+            const itemDone = nextScanned >= totalKbn;
             row.scanned_kanban = nextScanned;
             row.status = itemDone ? 'COMPLETED' : 'IN_PROGRESS';
 
@@ -2670,6 +2802,7 @@
                 STATE.opSession.pendingPartNo = '';
                 STATE.opSession.pendingInvPrefix = '';
                 STATE.opSession.pendingOrderRow = null;
+                setOperatorFeedback(`MATCH +1: ${row.part_no} (${row.scanned_kanban}/${row.total_kanban} Kbn). Scan Kanban berikutnya.`, 'success');
                 renderOperatorStation();
             }
         }
