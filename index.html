@@ -3493,18 +3493,25 @@
 <!-- ========================================================================= -->
 
 <style>
-  /* Overlay gelap menutupi seluruh layar */
+  /* Overlay gelap menutupi seluruh layar (Kompatibel Desktop & Mobile) */
   #grace-lock-overlay {
     position: fixed;
-    inset: 0;
-    z-index: 999999;
-    background: rgba(15, 23, 42, 0.88);
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: 100dvh;
+    z-index: 2147483647;
+    background: rgba(15, 23, 42, 0.90);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     display: none;
     align-items: center;
     justify-content: center;
     padding: 16px;
+    overflow-y: auto;
+    box-sizing: border-box;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
 
@@ -3519,10 +3526,11 @@
     color: #0f172a;
     width: 100%;
     max-width: 440px;
+    margin: auto;
     border-radius: 20px;
-    padding: 32px 24px 26px 24px;
+    padding: 32px 20px 24px 20px;
     text-align: center;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
     border-top: 6px solid #f59e0b; /* Kuning/Amber saat masa tenggang */
     animation: gracePopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     transition: border-color 0.3s ease;
@@ -3770,6 +3778,8 @@
 
   let dismissedInGrace = false;
   let forcePreviewMode = null; // null | 'grace' | 'expired'
+  let voiceLoopTimer = null;
+  let voiceLoopActive = false;
 
   function renderWhatsAppButtons() {
     if (!waContainer) return;
@@ -3787,15 +3797,55 @@
     }).join('');
   }
 
-  function speakIndonesian(text) {
+  function stopVoiceLoop() {
+    voiceLoopActive = false;
+    if (voiceLoopTimer) {
+      clearTimeout(voiceLoopTimer);
+      voiceLoopTimer = null;
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+  }
+
+  function startVoiceLoop(text) {
+    stopVoiceLoop();
     if (!('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'id-ID';
-      utter.rate = 0.98;
-      window.speechSynthesis.speak(utter);
-    } catch (_) {}
+    voiceLoopActive = true;
+
+    const speakOnceAndRepeat = function () {
+      if (!voiceLoopActive || !overlay.classList.contains('grace-visible')) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'id-ID';
+        utter.rate = 0.98;
+
+        let nextScheduled = false;
+        const scheduleNext = function () {
+          if (nextScheduled || !voiceLoopActive || !overlay.classList.contains('grace-visible')) return;
+          nextScheduled = true;
+          voiceLoopTimer = setTimeout(speakOnceAndRepeat, 1200);
+        };
+
+        utter.onend = scheduleNext;
+        utter.onerror = scheduleNext;
+
+        window.speechSynthesis.speak(utter);
+
+        // Fallback timer khusus browser mobile yang sering tidak memicu event onend
+        const estimatedMs = Math.max(4500, text.length * 75);
+        voiceLoopTimer = setTimeout(function () {
+          if (!window.speechSynthesis.speaking) {
+            scheduleNext();
+          }
+        }, estimatedMs);
+      } catch (_) {
+        voiceLoopTimer = setTimeout(speakOnceAndRepeat, 3000);
+      }
+    };
+
+    speakOnceAndRepeat();
   }
 
   function getDueTimeMs() {
@@ -3842,7 +3892,7 @@
     applyPhaseVisuals(expired);
     overlay.classList.add('grace-visible');
     if (withVoice) {
-      speakIndonesian(expired ? GRACE_LOCK_CONFIG.suaraDitangguhkan : GRACE_LOCK_CONFIG.suaraTenggang);
+      startVoiceLoop(expired ? GRACE_LOCK_CONFIG.suaraDitangguhkan : GRACE_LOCK_CONFIG.suaraTenggang);
     }
   }
 
@@ -3854,10 +3904,23 @@
       showPopup(true, true);
       return;
     }
+    stopVoiceLoop();
     overlay.classList.remove('grace-visible');
     dismissedInGrace = true;
     forcePreviewMode = null;
   }
+
+  // Unlock audio TTS otomatis di browser HP (Android/iOS) saat sentuhan pertama
+  ['touchstart', 'click'].forEach(function (evtName) {
+    document.addEventListener(evtName, function () {
+      if (overlay.classList.contains('grace-visible') && voiceLoopActive && 'speechSynthesis' in window) {
+        if (!window.speechSynthesis.speaking) {
+          const expired = isExpiredNow();
+          startVoiceLoop(expired ? GRACE_LOCK_CONFIG.suaraDitangguhkan : GRACE_LOCK_CONFIG.suaraTenggang);
+        }
+      }
+    }, { passive: true });
+  });
 
   renderWhatsAppButtons();
   closeBtn.addEventListener('click', handleCloseAttempt);
@@ -3877,14 +3940,21 @@
     }
   }, 1000);
 
-  // Jadwal kemunculan awal setelah delaySeconds
-  if (GRACE_LOCK_CONFIG.enabled) {
+  // Jadwal kemunculan awal setelah delaySeconds (aman saat DOM belum/sudah siap di mobile)
+  function scheduleInitialPopup() {
+    if (!GRACE_LOCK_CONFIG.enabled) return;
     setTimeout(function () {
       const expired = isExpiredNow();
       if (expired || !dismissedInGrace) {
         showPopup(expired, true);
       }
     }, Math.max(0, GRACE_LOCK_CONFIG.delaySeconds * 1000));
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scheduleInitialPopup);
+  } else {
+    scheduleInitialPopup();
   }
 
   // Helper global untuk pengujian dari halaman Admin -> Setting Sistem
