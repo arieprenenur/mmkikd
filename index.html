@@ -3280,81 +3280,121 @@
             XLSX.writeFile(wb, 'Template_Order_Delivery.xlsx');
         }
 
-        function onImportOrderFile(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async (ev) => {
-                try {
-                    const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
-                    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-                    const masterMap = {};
-                    STATE.masterParts.forEach(m => { masterMap[m.part_no.toUpperCase()] = m; });
+        function normalizeImportDate(val) {
+    if (!val && val !== 0) return todayIso();
+    if (val instanceof Date && !isNaN(val.getTime())) {
+        return `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, '0')}-${String(val.getDate()).padStart(2, '0')}`;
+    }
+    const str = String(val).trim();
+    const digits = str.replace(/\D/g, '');
+    if (digits.length === 8) {
+        return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+    }
+    return str.substring(0, 10) || todayIso();
+}
 
-                    const hasAreaCol = raw.length > 0 && Object.keys(raw[0]).some(k => k.toUpperCase().includes('RECEIVING') || k.toUpperCase().includes('AREA'));
-                    const hasFirmCol = raw.length > 0 && Object.keys(raw[0]).some(k => k.toUpperCase().includes('FIRM') || k.toUpperCase().includes('FORECAST'));
+function normalizePoNumber(val) {
+    if (val === null || val === undefined || val === '') return '';
+    if (typeof val === 'number' && !isNaN(val)) {
+        return String(Math.round(val)).trim().toUpperCase();
+    }
+    const str = String(val).trim().toUpperCase();
+    if (/^\d+(\.\d+)?$/.test(str)) {
+        return String(Math.round(Number(str)));
+    }
+    return str;
+}
 
-                    const parsed = [];
-                    raw.forEach(r => {
-                        const row = {};
-                        Object.keys(r).forEach(k => { row[k.trim().toUpperCase()] = r[k]; });
-                        const area = String(row['RECEIVING_AREA'] || row['RECEIVING AREA'] || row['AREA'] || '').trim().toUpperCase();
-                        const firm = String(row['FORECAST_FIRM'] || row['FORECAST/FIRM'] || row['FIRM'] || '').trim();
-                        if (hasAreaCol && !area.startsWith('7R')) return;
-                        if (hasFirmCol && firm !== '*') return;
+function onImportOrderFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+        try {
+            const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
+            const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+            const masterMap = {};
+            STATE.masterParts.forEach(m => {
+                masterMap[String(m.part_no || '').trim().toUpperCase()] = m;
+            });
 
-                        const poNo = String(row['PO_NO'] || row['PO NO'] || '').trim().toUpperCase();
-                        const partNo = String(row['PART_NO'] || row['PART NO'] || '').trim().toUpperCase();
-                        const qty = parseInt(row['QTY_ORDER'] || row['QTY ORDER'] || row['QTY'], 10) || 0;
-                        if (!poNo || !partNo || qty <= 0) return;
+            const headerKeys = raw.length > 0 ? Object.keys(raw[0]).map(k => k.trim().toUpperCase()) : [];
+            const hasAreaCol = headerKeys.some(k => k.includes('RECEIVING') || k.includes('AREA'));
+            const hasFirmCol = headerKeys.some(k => k.includes('FIRM') || k.includes('FORECAST'));
 
-                        let dVal = row['DELIVERY_DATE'] || row['DELIVERY DATE'] || todayIso();
-                        if (dVal instanceof Date && !isNaN(dVal.getTime())) {
-                            dVal = `${dVal.getFullYear()}-${String(dVal.getMonth() + 1).padStart(2, '0')}-${String(dVal.getDate()).padStart(2, '0')}`;
-                        } else {
-                            dVal = String(dVal).substring(0, 10);
-                        }
+            const parsed = [];
+            let missingMasterCount = 0;
 
-                        const mp = masterMap[partNo];
-                        const snp = mp ? Number(mp.snp) : (parseInt(row['SNP'], 10) || 1);
-                        parsed.push({
-                            delivery_date: dVal,
-                            po_no: poNo,
-                            part_no: partNo,
-                            part_name: mp ? mp.part_name : String(row['PART_NAME'] || row['PART NAME'] || partNo),
-                            qty_order: qty,
-                            snp,
-                            total_kanban: Math.ceil(qty / snp),
-                            scanned_kanban: 0,
-                            status: 'OPEN',
-                            leader_check: 'PENDING',
-                            item_line: String(row['ITEM_LINE'] || row['ITEM LINE'] || '').trim(),
-                            receiving_area: area || '7R01',
-                            forwarder: classifyForwarder(area || '7R01')
-                        });
-                    });
+            raw.forEach(r => {
+                const row = {};
+                Object.keys(r).forEach(k => { row[k.trim().toUpperCase()] = r[k]; });
 
-                    if (!parsed.length) {
-                        showToast('Terfilter Kosong', 'Pastikan area berawalan 7R & firm (*).', 'error');
-                        return;
-                    }
-                    if (IS_PREVIEW) {
-                        parsed.forEach((p, idx) => STATE.orders.push({ id: Date.now() + idx, ...p }));
-                    } else if (sbClient) {
-                        const { error } = await sbClient.from('orders').insert(parsed);
-                        if (error) throw error;
-                        await syncAllData(false);
-                    }
-                    renderAdminOrderTable();
-                    showToast('Import Order Sukses', `${parsed.length} item order diimpor.`, 'success');
-                } catch (err) {
-                    showToast('Error Import', err.message || String(err), 'error');
-                } finally {
-                    e.target.value = '';
+                const area = String(row['RECEIVING_AREA'] || row['RECEIVING AREA'] || row['AREA'] || '').trim().toUpperCase();
+                const firm = String(row['FORECAST_FIRM'] || row['FORECAST/FIRM'] || row['FIRM'] || '').trim();
+
+                if (hasAreaCol && !area.startsWith('7R')) return;
+                if (hasFirmCol && firm !== '*') return;
+
+                const poNo = normalizePoNumber(row['PO_NO'] || row['PO NO'] || row['PO NUMBER'] || row['PO']);
+                const partNo = String(row['PART_NO'] || row['PART NO'] || row['PARTS NUMBER'] || row['PART NUMBER'] || '').trim().toUpperCase();
+                const qtyRaw = row['QTY_ORDER'] || row['QTY ORDER'] || row['ORDER QUANTITY'] || row['QTY'] || 0;
+                const qty = parseInt(String(qtyRaw).replace(/[^\d-]/g, ''), 10) || 0;
+
+                if (!poNo || !partNo || qty <= 0) return;
+
+                const dVal = normalizeImportDate(row['DELIVERY_DATE'] || row['DELIVERY DATE']);
+                const mp = masterMap[partNo];
+                if (!mp) missingMasterCount++;
+
+                const snp = mp ? (Number(mp.snp) || 1) : (parseInt(row['SNP'], 10) || 1);
+                const rawItem = String(row['ITEM_LINE'] || row['ITEM LINE'] || row['ITEM'] || '').trim();
+                const itemLine = /^\d+$/.test(rawItem) && rawItem.length < 5 ? rawItem.padStart(5, '0') : rawItem;
+
+                parsed.push({
+                    delivery_date: dVal,
+                    po_no: poNo,
+                    part_no: partNo,
+                    part_name: mp ? mp.part_name : String(row['PART_NAME'] || row['PART NAME'] || row['PARTS NAME'] || row['PART DESCRIPTION'] || partNo).trim(),
+                    qty_order: qty,
+                    snp,
+                    total_kanban: Math.ceil(qty / snp),
+                    scanned_kanban: 0,
+                    status: 'OPEN',
+                    leader_check: 'PENDING',
+                    item_line: itemLine,
+                    receiving_area: area || '7R01',
+                    forwarder: classifyForwarder(area || '7R01')
+                });
+            });
+
+            if (!parsed.length) {
+                showToast('Terfilter Kosong', 'Pastikan ada baris dengan area berawalan 7R, firm (*), PO, Part No, dan Qty > 0.', 'error');
+                return;
+            }
+
+            if (IS_PREVIEW) {
+                parsed.forEach((p, idx) => STATE.orders.push({ id: Date.now() + idx, ...p }));
+            } else if (sbClient) {
+                const chunkSize = 200;
+                for (let i = 0; i < parsed.length; i += chunkSize) {
+                    const chunk = parsed.slice(i, i + chunkSize);
+                    const { error } = await sbClient.from('orders').insert(chunk);
+                    if (error) throw error;
                 }
-            };
-            reader.readAsArrayBuffer(file);
+                await syncAllData(false);
+            }
+
+            renderAdminOrderTable();
+            const warnText = missingMasterCount > 0 ? ` (${missingMasterCount} part belum ada di Master Part, SNP=1)` : '';
+            showToast('Import Order Sukses', `${parsed.length} item order diimpor${warnText}.`, 'success');
+        } catch (err) {
+            showToast('Error Import', err.message || String(err), 'error');
+        } finally {
+            e.target.value = '';
         }
+    };
+    reader.readAsArrayBuffer(file);
+}
 
         // STORAGE RECEH
         function renderAdminReceh() {
