@@ -782,13 +782,16 @@
                             <button type="button" onclick="openOrderFormModal()" class="px-3.5 py-2 rounded-xl bg-[#2C4359] text-white text-xs font-bold tactile-btn">+ Tambah Order</button>
                         </div>
                     </div>
-                    <div class="flex flex-wrap gap-2">
-                        <input type="text" id="admSearchOrder" oninput="renderAdminOrderTable()" placeholder="Cari PO, Part No, Area..." class="tactile-card rounded-xl px-3.5 py-2 text-xs font-mono-code flex-1 min-w-[200px] max-w-sm focus:outline-none">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="date" id="admOrderStartDate" onchange="renderAdminOrderTable()" title="Tanggal Mulai Delivery" class="tactile-card rounded-xl px-3 py-2 text-xs font-mono-code focus:outline-none">
+                        <input type="date" id="admOrderEndDate" onchange="renderAdminOrderTable()" title="Tanggal Akhir Delivery" class="tactile-card rounded-xl px-3 py-2 text-xs font-mono-code focus:outline-none">
+                        <input type="text" id="admSearchOrder" oninput="renderAdminOrderTable()" placeholder="Cari PO, Part No, Area..." class="tactile-card rounded-xl px-3.5 py-2 text-xs font-mono-code flex-1 min-w-[180px] max-w-sm focus:outline-none">
                         <select id="admFilterFwd" onchange="renderAdminOrderTable()" class="tactile-card rounded-xl px-3 py-2 text-xs font-bold focus:outline-none">
                             <option value="ALL">Semua Tujuan</option>
                             <option value="FUJITRANS">FUJITRANS</option>
                             <option value="TJU / SENOPATI">TJU / SENOPATI</option>
                         </select>
+                        <button type="button" onclick="resetAdminOrderFilters()" class="px-3 py-2 rounded-xl bg-white/80 hover:bg-white text-slate-700 text-xs font-bold border border-white/80 tactile-btn">Reset</button>
                     </div>
                     <div class="sticky-table-wrapper rounded-2xl border border-white/70">
                         <table class="w-full text-left text-xs">
@@ -1273,6 +1276,12 @@
         function todayIso() {
             const d = new Date();
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function localTimestamp() {
+            const d = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
         }
 
         function shiftIso(baseStr, deltaDays) {
@@ -1861,6 +1870,9 @@
         // NAVIGATION
         // =====================================================================
         function navigateTo(targetView) {
+            if (STATE.view === 'leader' && targetView !== 'leader') {
+                clearLeaderFreeze();
+            }
             STATE.view = targetView;
             ['viewReport', 'viewOperator', 'viewLeader', 'viewAdmin'].forEach(id => {
                 document.getElementById(id)?.classList.add('hidden');
@@ -2810,12 +2822,21 @@
         async function writeScanLog(payload) {
             const record = {
                 id: Date.now(),
-                created_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                created_at: localTimestamp(),
                 ...payload
             };
             STATE.scanLogs.unshift(record);
             if (!IS_PREVIEW && sbClient) {
-                await sbClient.from('scan_logs').insert(payload).catch(() => {});
+                try {
+                    const { error } = await sbClient.from('scan_logs').insert(payload);
+                    if (error) {
+                        console.error('Gagal insert scan_logs:', error);
+                        showToast('Gagal Simpan Log', error.message || 'Cek RLS / kolom scan_logs di Supabase', 'error');
+                    }
+                } catch (err) {
+                    console.error('Exception insert scan_logs:', err);
+                    showToast('Error Log Scan', err.message || String(err), 'error');
+                }
             }
         }
 
@@ -3312,10 +3333,26 @@
         }
 
         // ORDER DELIVERY CRUD & IMPORT (MENDUKUNG FILE RELEASE ASLI MMKI)
+        function resetAdminOrderFilters() {
+            const sEl = document.getElementById('admOrderStartDate');
+            const eEl = document.getElementById('admOrderEndDate');
+            const qEl = document.getElementById('admSearchOrder');
+            const fEl = document.getElementById('admFilterFwd');
+            if (sEl) sEl.value = '';
+            if (eEl) eEl.value = '';
+            if (qEl) qEl.value = '';
+            if (fEl) fEl.value = 'ALL';
+            renderAdminOrderTable();
+        }
+
         function renderAdminOrderTable() {
+            const sDate = document.getElementById('admOrderStartDate')?.value || '';
+            const eDate = document.getElementById('admOrderEndDate')?.value || '';
             const q = (document.getElementById('admSearchOrder')?.value || '').trim().toUpperCase();
             const fwd = document.getElementById('admFilterFwd')?.value || 'ALL';
             const rows = STATE.orders.filter(r => {
+                if (sDate && String(r.delivery_date || '') < sDate) return false;
+                if (eDate && String(r.delivery_date || '') > eDate) return false;
                 if (fwd !== 'ALL' && (r.forwarder || classifyForwarder(r.receiving_area)) !== fwd) return false;
                 if (q && !String(r.po_no).toUpperCase().includes(q) && !String(r.part_no).toUpperCase().includes(q) && !String(r.receiving_area).toUpperCase().includes(q)) return false;
                 return true;
@@ -3922,7 +3959,7 @@
                 const d = String(l.created_at || '').substring(0, 10);
                 if (s && d < s) return false;
                 if (e && d > e) return false;
-                if (q && !String(l.po_no).toUpperCase().includes(q) && !String(l.part_no).toUpperCase().includes(q) && !String(l.operator_nik).toUpperCase().includes(q)) return false;
+                if (q && !String(l.po_no || '').toUpperCase().includes(q) && !String(l.part_no || '').toUpperCase().includes(q) && !String(l.operator_nik || '').toUpperCase().includes(q) && !String(l.qr_label || '').toUpperCase().includes(q) && !String(l.status_match || '').toUpperCase().includes(q) && !String(l.remark || '').toUpperCase().includes(q)) return false;
                 return true;
             });
         }
